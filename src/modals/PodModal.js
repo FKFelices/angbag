@@ -1,9 +1,14 @@
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Keyboard, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 export default function PodModal({ visible, onClose, actionType, inputValue, setInputValue, onSave, COLORS }) {
   const styles = getStyles(COLORS);
   return (
     <Modal visible={visible} animationType="fade" transparent={true} onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalOverlay}>
+      <KeyboardAwareScrollView 
+              contentContainerStyle={styles.modalOverlay} 
+              keyboardShouldPersistTaps="handled"
+              extraScrollHeight={20} // Gives a little breathing room above the keyboard
+            >
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={Keyboard.dismiss} />
         <View style={styles.modalContent}>
           <Text style={styles.modalHeader}>{actionType === 'create' ? "Create a Group" : "Join a Group"}</Text>
@@ -13,7 +18,7 @@ export default function PodModal({ visible, onClose, actionType, inputValue, set
             <TouchableOpacity style={styles.saveButton} onPress={onSave}><Text style={styles.saveText}>{actionType === 'create' ? "Create" : "Join"}</Text></TouchableOpacity>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
     </Modal>
   );
 }

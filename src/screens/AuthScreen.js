@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useColorScheme, View } from 'react-native';
+import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { supabase } from '../services/supabase';
 import { darkTheme, lightTheme } from '../theme/colors';
 
 export default function AuthScreen() {
-  const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false); const [isLogin, setIsLogin] = useState(true);
+  const [email, setEmail] = useState(''); 
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false); 
+  const [isLogin, setIsLogin] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
 
   const scheme = useColorScheme();
@@ -15,7 +18,7 @@ export default function AuthScreen() {
 
   async function handleAuth() {
     if (!email || !password) return Alert.alert('Required', 'Please enter email and password');
-    setLoading(true); Keyboard.dismiss();
+    setLoading(true); 
     
     if (isLogin) {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -29,35 +32,56 @@ export default function AuthScreen() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <View style={styles.inner}>
-          <Text style={styles.logo}>Angbag</Text>
-          <Text style={styles.subtitle}>{isLogin ? 'Welcome back to your ledger.' : 'Create your ledger account.'}</Text>
-          <View style={styles.card}>
-            <TextInput style={styles.input} placeholder="Email" placeholderTextColor={COLORS.textLight} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-            <View style={styles.passwordContainer}>
-              <TextInput style={styles.passwordInput} placeholder="Password" placeholderTextColor={COLORS.textLight} value={password} onChangeText={setPassword} secureTextEntry={!showPassword} />
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
-                <Ionicons name={showPassword ? "eye-off" : "eye"} size={20} color={COLORS.textLight} />
-              </TouchableOpacity>
-            </View>
-            <TouchableOpacity style={styles.button} onPress={handleAuth} disabled={loading}>
-              <Text style={styles.buttonText}>{loading ? 'Loading...' : (isLogin ? 'Sign In' : 'Sign Up')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setIsLogin(!isLogin)}>
-              <Text style={styles.switchText}>{isLogin ? "Don't have an account? Sign Up" : "Already have an account? Sign In"}</Text>
+    <KeyboardAwareScrollView 
+      style={{ flex: 1, backgroundColor: COLORS.lightBlue }} 
+      contentContainerStyle={styles.container} // FIXED: Using 'container' instead of 'modalOverlay'
+      keyboardShouldPersistTaps="handled"
+      extraScrollHeight={20}
+    >
+      <View style={styles.inner}>
+        <Text style={styles.logo}>Angbag</Text>
+        <Text style={styles.subtitle}>{isLogin ? 'Welcome back to your ledger.' : 'Create your ledger account.'}</Text>
+        
+        <View style={styles.card}>
+          <TextInput 
+            style={styles.input} 
+            placeholder="Email" 
+            placeholderTextColor={COLORS.textLight} 
+            value={email} 
+            onChangeText={setEmail} 
+            autoCapitalize="none" 
+            keyboardType="email-address" 
+          />
+          <View style={styles.passwordContainer}>
+            <TextInput 
+              style={styles.passwordInput} 
+              placeholder="Password" 
+              placeholderTextColor={COLORS.textLight} 
+              value={password} 
+              onChangeText={setPassword} 
+              secureTextEntry={!showPassword} 
+            />
+            <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
+              <Ionicons name={showPassword ? "eye-off" : "eye"} size={20} color={COLORS.textLight} />
             </TouchableOpacity>
           </View>
+          
+          <TouchableOpacity style={styles.button} onPress={handleAuth} disabled={loading}>
+            <Text style={styles.buttonText}>{loading ? 'Loading...' : (isLogin ? 'Sign In' : 'Sign Up')}</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity onPress={() => setIsLogin(!isLogin)}>
+            <Text style={styles.switchText}>{isLogin ? "Don't have an account? Sign Up" : "Already have an account? Sign In"}</Text>
+          </TouchableOpacity>
         </View>
-      </TouchableWithoutFeedback>
-    </KeyboardAvoidingView>
+      </View>
+    </KeyboardAwareScrollView>
   );
 }
 
 const getStyles = (COLORS) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.lightBlue },
-  inner: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  container: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }, // FIXED: flexGrow ensures it centers properly!
+  inner: { width: '100%', alignItems: 'center' },
   logo: { fontSize: 40, fontWeight: '900', color: COLORS.primary, marginBottom: 10, letterSpacing: -1 },
   subtitle: { fontSize: 16, color: COLORS.textMuted, marginBottom: 30 },
   card: { backgroundColor: COLORS.card, padding: 30, borderRadius: 20, width: '100%', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 10, elevation: 5 },

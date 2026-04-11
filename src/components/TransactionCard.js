@@ -9,6 +9,10 @@ export default function TransactionCard({ item, activeTab, userId, userName, onE
   const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(isMe ? userName : rawName)}&background=random&color=fff&bold=true`;
   const finalAvatar = customAvatar && customAvatar.length > 5 ? customAvatar : fallbackAvatar;
 
+  // Extracted wallet name safely (Fallback ensures backwards compatibility)
+  const walletName = item.wallets?.name || 'Angbag Cash';
+
+  // System Transactions (like creating/deleting wallets or groups)
   if (item.type === 'system') {
     return (
       <View style={styles.transactionCard}>
@@ -22,6 +26,7 @@ export default function TransactionCard({ item, activeTab, userId, userName, onE
     );
   }
 
+  // Standard Transactions
   const isIncome = item.type === 'income';
   const isBill = item.type === 'bill';
   const isSharedBill = activeTab === 'coop' && isBill; 
@@ -42,6 +47,7 @@ export default function TransactionCard({ item, activeTab, userId, userName, onE
     <View style={[styles.transactionCard, item.is_settled && styles.settledCard]}>
       {activeTab === 'coop' && <Image source={{ uri: finalAvatar }} style={styles.avatarIcon} />}
       <View style={styles.cardLeft}>
+        
         <View style={styles.goalTitleContainer}>
           <Text style={[styles.title, item.is_settled && styles.settledText]}>{displayTitle}</Text>
           {canEditTx && (
@@ -51,10 +57,18 @@ export default function TransactionCard({ item, activeTab, userId, userName, onE
             </View>
           )}
         </View>
-        {activeTab === 'solo' && item.pods && <Text style={styles.soloContextTag}>Group: {item.pods.name}</Text>}
+        
+        {/* NEW: Neatly stacked context tags */}
+        <View style={styles.tagsContainer}>
+          {activeTab === 'solo' && item.pods && <Text style={styles.soloContextTag}>Group: {item.pods.name}</Text>}
+          {/* Always display the wallet tag for expenses/incomes! */}
+          <Text style={styles.walletTag}>💳 {walletName}</Text>
+        </View>
+
         {activeTab === 'coop' && <Text style={styles.payerText}>Added by {rawName}</Text>}
         {isSharedBill ? <Text style={styles.amountMath}>Paid: ₱{item.paid_amount || 0} / ₱{item.amount.toFixed(2)}</Text> : <Text style={[styles.amount, { color: amountColor }]}>{amountPrefix}{item.amount.toFixed(2)}</Text>}
       </View>
+      
       {isSharedBill && !item.is_settled && <TouchableOpacity style={[styles.actionButton, styles.settleButton]} onPress={() => onPayShare(item, 'expense')}><Text style={styles.actionText}>Pay Share</Text></TouchableOpacity>}
       {item.is_settled && isSharedBill && <View style={styles.badgeContainer}><Ionicons name="checkmark-circle" size={14} color={COLORS.success} style={{ marginRight: 4 }} /><Text style={styles.settledBadge}>Fully Paid</Text></View>}
     </View>
@@ -64,12 +78,18 @@ export default function TransactionCard({ item, activeTab, userId, userName, onE
 const getStyles = (COLORS) => StyleSheet.create({
   transactionCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: COLORS.card, padding: 18, borderRadius: 12, marginBottom: 12, elevation: 1 },
   settledCard: { backgroundColor: COLORS.settledBg, opacity: 0.8 },
-  cardLeft: { flex: 1 }, goalTitleContainer: { flexDirection: 'row', alignItems: 'center' },
+  cardLeft: { flex: 1 }, 
+  goalTitleContainer: { flexDirection: 'row', alignItems: 'center' },
   title: { fontSize: 16, fontWeight: '600', color: COLORS.textMain },
   settledText: { color: COLORS.textLight },
   actionIconsContainer: { flexDirection: 'row', alignItems: 'center' },
   editIcon: { marginLeft: 8, padding: 4, backgroundColor: COLORS.border, borderRadius: 12 },
-  soloContextTag: { fontSize: 11, color: COLORS.primary, backgroundColor: COLORS.lightBlue, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginTop: 4, overflow: 'hidden', alignSelf: 'flex-start' },
+  
+  // Tag Container Styles
+  tagsContainer: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 4 },
+  soloContextTag: { fontSize: 11, color: COLORS.primary, backgroundColor: COLORS.lightBlue, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginRight: 6, overflow: 'hidden' },
+  walletTag: { fontSize: 11, color: COLORS.textMuted, backgroundColor: COLORS.border, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginRight: 6, overflow: 'hidden' },
+  
   payerText: { fontSize: 12, color: COLORS.textLight, marginTop: 2, fontWeight: '500' },
   amountMath: { fontSize: 14, marginTop: 4, color: COLORS.textMuted, fontWeight: '600' },
   amount: { fontSize: 16, marginTop: 4, fontWeight: 'bold' },

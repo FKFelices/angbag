@@ -1,9 +1,14 @@
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { Keyboard, Modal, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 export default function InitialBalanceModal({ visible, amount, setAmount, onSave, COLORS }) {
   const styles = getStyles(COLORS);
   return (
     <Modal visible={visible} animationType="fade" transparent={true}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalOverlay}>
+      <KeyboardAwareScrollView 
+              contentContainerStyle={styles.modalOverlay} 
+              keyboardShouldPersistTaps="handled"
+              extraScrollHeight={20} // Gives a little breathing room above the keyboard
+            >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={styles.modalContent}>
             <Text style={styles.modalHeader}>Welcome to Angbag! 🎉</Text>
@@ -12,7 +17,7 @@ export default function InitialBalanceModal({ visible, amount, setAmount, onSave
             <TouchableOpacity style={styles.saveButton} onPress={onSave}><Text style={styles.saveText}>Set Balance & Start</Text></TouchableOpacity>
           </View>
         </TouchableWithoutFeedback>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
     </Modal>
   );
 }

@@ -1,10 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image, Keyboard, KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Image, Keyboard, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 export default function ProfileModal({ visible, onClose, userName, editName, setEditName, editAvatar, onPickImage, onSave, onSignOut, COLORS }) {
   const styles = getStyles(COLORS);
   return (
     <Modal visible={visible} animationType="fade" transparent={true} onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalOverlay}>
+      <KeyboardAwareScrollView 
+              contentContainerStyle={styles.modalOverlay} 
+              keyboardShouldPersistTaps="handled"
+              extraScrollHeight={20} // Gives a little breathing room above the keyboard
+            >
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={Keyboard.dismiss} />
         <View style={styles.modalContent}>
           <Text style={styles.modalHeader}>Account Settings</Text>
@@ -19,7 +24,7 @@ export default function ProfileModal({ visible, onClose, userName, editName, set
           </View>
           <TouchableOpacity style={styles.dangerButton} onPress={onSignOut}><Text style={styles.dangerText}>Sign Out</Text></TouchableOpacity>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
     </Modal>
   );
 }
