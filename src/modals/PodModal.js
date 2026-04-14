@@ -1,31 +1,39 @@
-import { Keyboard, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+
 export default function PodModal({ visible, onClose, actionType, inputValue, setInputValue, onSave, COLORS }) {
+  const isCreate = actionType === 'create';
   const styles = getStyles(COLORS);
+
   return (
-    <Modal visible={visible} animationType="fade" transparent={true} onRequestClose={onClose}>
-      <KeyboardAwareScrollView 
-              contentContainerStyle={styles.modalOverlay} 
-              keyboardShouldPersistTaps="handled"
-              extraScrollHeight={20} // Gives a little breathing room above the keyboard
-            >
-        <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={Keyboard.dismiss} />
-        <View style={styles.modalContent}>
-          <Text style={styles.modalHeader}>{actionType === 'create' ? "Create a Group" : "Join a Group"}</Text>
-          <TextInput style={styles.input} placeholderTextColor={COLORS.textLight} placeholder={actionType === 'create' ? "Group Name" : "Paste Invite Code"} value={inputValue} onChangeText={setInputValue} returnKeyType="done" onSubmitEditing={onSave} />
-          <View style={styles.modalActions}>
-            <TouchableOpacity style={styles.cancelButton} onPress={onClose}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.saveButton} onPress={onSave}><Text style={styles.saveText}>{actionType === 'create' ? "Create" : "Join"}</Text></TouchableOpacity>
+    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              
+              <Text style={styles.modalHeader}>{isCreate ? 'Create a Group' : 'Join a Group'}</Text>
+              <Text style={styles.modalSubtitle}>{isCreate ? 'Give your shared group a name.' : 'Enter the invite code provided by the group admin.'}</Text>
+              
+              <TextInput style={styles.input} placeholderTextColor={COLORS.textLight} placeholder={isCreate ? "Group Name (e.g., Roommates, Trip)" : "Paste Invite Code Here"} value={inputValue} onChangeText={setInputValue} returnKeyType="done" onSubmitEditing={onSave} autoCapitalize={isCreate ? 'words' : 'none'} />
+              
+              <View style={styles.modalActions}>
+                <TouchableOpacity style={styles.cancelButton} onPress={onClose}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.saveButton} onPress={onSave}><Text style={styles.saveText}>{isCreate ? 'Create' : 'Join'}</Text></TouchableOpacity>
+              </View>
+
+            </ScrollView>
           </View>
         </View>
-      </KeyboardAwareScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
+
 const getStyles = (COLORS) => StyleSheet.create({
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: COLORS.card, padding: 25, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
-  modalHeader: { fontSize: 20, fontWeight: 'bold', marginBottom: 15, color: COLORS.textMain },
+  modalContent: { backgroundColor: COLORS.card, padding: 25, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '90%' },
+  modalHeader: { fontSize: 20, fontWeight: 'bold', marginBottom: 5, color: COLORS.textMain },
+  modalSubtitle: { fontSize: 13, color: COLORS.textMuted, marginBottom: 20 },
   input: { backgroundColor: COLORS.border, padding: 15, borderRadius: 10, marginBottom: 15, fontSize: 16, color: COLORS.textMain },
   modalActions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
   cancelButton: { flex: 1, padding: 15, alignItems: 'center', backgroundColor: COLORS.border, borderRadius: 10, marginRight: 10 },

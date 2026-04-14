@@ -9,10 +9,8 @@ export default function TransactionCard({ item, activeTab, userId, userName, onE
   const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(isMe ? userName : rawName)}&background=random&color=fff&bold=true`;
   const finalAvatar = customAvatar && customAvatar.length > 5 ? customAvatar : fallbackAvatar;
 
-  // Extracted wallet name safely (Fallback ensures backwards compatibility)
   const walletName = item.wallets?.name || 'Angbag Cash';
 
-  // System Transactions (like creating/deleting wallets or groups)
   if (item.type === 'system') {
     return (
       <View style={styles.transactionCard}>
@@ -26,7 +24,6 @@ export default function TransactionCard({ item, activeTab, userId, userName, onE
     );
   }
 
-  // Standard Transactions
   const isIncome = item.type === 'income';
   const isBill = item.type === 'bill';
   const isSharedBill = activeTab === 'coop' && isBill; 
@@ -58,10 +55,8 @@ export default function TransactionCard({ item, activeTab, userId, userName, onE
           )}
         </View>
         
-        {/* NEW: Neatly stacked context tags */}
         <View style={styles.tagsContainer}>
           {activeTab === 'solo' && item.pods && <Text style={styles.soloContextTag}>Group: {item.pods.name}</Text>}
-          {/* Always display the wallet tag for expenses/incomes! */}
           <Text style={styles.walletTag}>💳 {walletName}</Text>
         </View>
 
@@ -85,7 +80,6 @@ const getStyles = (COLORS) => StyleSheet.create({
   actionIconsContainer: { flexDirection: 'row', alignItems: 'center' },
   editIcon: { marginLeft: 8, padding: 4, backgroundColor: COLORS.border, borderRadius: 12 },
   
-  // Tag Container Styles
   tagsContainer: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 4 },
   soloContextTag: { fontSize: 11, color: COLORS.primary, backgroundColor: COLORS.lightBlue, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginRight: 6, overflow: 'hidden' },
   walletTag: { fontSize: 11, color: COLORS.textMuted, backgroundColor: COLORS.border, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginRight: 6, overflow: 'hidden' },

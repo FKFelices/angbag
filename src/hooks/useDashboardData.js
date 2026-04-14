@@ -66,7 +66,6 @@ export function useDashboardData(userId) {
   async function fetchNotifications(podList) {
     if (!podList || podList.length === 0) return;
     const podIds = podList.map(p => p.id);
-    // UPDATED: Now fetches the wallet name too!
     const { data } = await supabase.from('transactions').select('*, profiles(full_name, avatar_url), pods(name), wallets(name)')
       .in('pod_id', podIds).neq('payer_id', userId).order('created_at', { ascending: false }).limit(15);
     if (data) setNotifications(data);
@@ -83,7 +82,6 @@ export function useDashboardData(userId) {
     const currentFetchId = ++fetchIdRef.current;
     if (transactions.length === 0) setLoading(true);
     
-    // UPDATED: Added wallets(name) to properly join the new relational database table
     let txQuery = supabase.from('transactions').select('*, profiles(full_name, avatar_url), pods(name), wallets(name)').order('created_at', { ascending: false }).limit(txLimit);
     let goalQuery = supabase.from('goals').select('*').order('created_at', { ascending: false });
     let walletQuery = supabase.from('wallets').select('*').eq('user_id', userId).order('created_at', { ascending: true });
@@ -131,13 +129,11 @@ export function useDashboardData(userId) {
     setLoading(false);
   }
 
-  // --- UPDATED: External Wallets Now Log Actions ---
   async function addExternalWallet(name, balance, onSuccess) {
     if (!name || !balance) return Alert.alert('Required', 'Please enter a name and balance.');
     setLoading(true);
     const { error } = await supabase.from('wallets').insert([{ user_id: userId, name, balance: parseFloat(balance) }]);
     if (!error) { 
-      // NEW: Log the creation
       await supabase.from('transactions').insert([{ title: `linked a new wallet: ${name}`, amount: 0, type: 'system', payer_id: userId, is_settled: true }]);
       onSuccess(); 
       fetchDashboardData(); 
@@ -150,7 +146,6 @@ export function useDashboardData(userId) {
     const walletToDelete = externalWallets.find(w => w.id === walletId);
     const { error } = await supabase.from('wallets').delete().eq('id', walletId);
     if (!error) { 
-      // NEW: Log the deletion
       if (walletToDelete) {
         await supabase.from('transactions').insert([{ title: `unlinked wallet: ${walletToDelete.name}`, amount: 0, type: 'system', payer_id: userId, is_settled: true }]);
       }

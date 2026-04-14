@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useColorScheme, View } from 'react-native';
 import { supabase } from '../services/supabase';
 import { darkTheme, lightTheme } from '../theme/colors';
 
@@ -32,55 +31,59 @@ export default function AuthScreen() {
   }
 
   return (
-    <KeyboardAwareScrollView 
+    <KeyboardAvoidingView 
       style={{ flex: 1, backgroundColor: COLORS.lightBlue }} 
-      contentContainerStyle={styles.container} // FIXED: Using 'container' instead of 'modalOverlay'
-      keyboardShouldPersistTaps="handled"
-      extraScrollHeight={20}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <View style={styles.inner}>
-        <Text style={styles.logo}>Angbag</Text>
-        <Text style={styles.subtitle}>{isLogin ? 'Welcome back to your ledger.' : 'Create your ledger account.'}</Text>
-        
-        <View style={styles.card}>
-          <TextInput 
-            style={styles.input} 
-            placeholder="Email" 
-            placeholderTextColor={COLORS.textLight} 
-            value={email} 
-            onChangeText={setEmail} 
-            autoCapitalize="none" 
-            keyboardType="email-address" 
-          />
-          <View style={styles.passwordContainer}>
+      <ScrollView 
+        contentContainerStyle={styles.container} 
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.inner}>
+          <Text style={styles.logo}>Angbag</Text>
+          <Text style={styles.subtitle}>{isLogin ? 'Welcome back to your ledger.' : 'Create your ledger account.'}</Text>
+          
+          <View style={styles.card}>
             <TextInput 
-              style={styles.passwordInput} 
-              placeholder="Password" 
+              style={styles.input} 
+              placeholder="Email" 
               placeholderTextColor={COLORS.textLight} 
-              value={password} 
-              onChangeText={setPassword} 
-              secureTextEntry={!showPassword} 
+              value={email} 
+              onChangeText={setEmail} 
+              autoCapitalize="none" 
+              keyboardType="email-address" 
             />
-            <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
-              <Ionicons name={showPassword ? "eye-off" : "eye"} size={20} color={COLORS.textLight} />
+            <View style={styles.passwordContainer}>
+              <TextInput 
+                style={styles.passwordInput} 
+                placeholder="Password" 
+                placeholderTextColor={COLORS.textLight} 
+                value={password} 
+                onChangeText={setPassword} 
+                secureTextEntry={!showPassword} 
+              />
+              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
+                <Ionicons name={showPassword ? "eye-off" : "eye"} size={20} color={COLORS.textLight} />
+              </TouchableOpacity>
+            </View>
+            
+            <TouchableOpacity style={styles.button} onPress={handleAuth} disabled={loading}>
+              <Text style={styles.buttonText}>{loading ? 'Loading...' : (isLogin ? 'Sign In' : 'Sign Up')}</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity onPress={() => setIsLogin(!isLogin)}>
+              <Text style={styles.switchText}>{isLogin ? "Don't have an account? Sign Up" : "Already have an account? Sign In"}</Text>
             </TouchableOpacity>
           </View>
-          
-          <TouchableOpacity style={styles.button} onPress={handleAuth} disabled={loading}>
-            <Text style={styles.buttonText}>{loading ? 'Loading...' : (isLogin ? 'Sign In' : 'Sign Up')}</Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity onPress={() => setIsLogin(!isLogin)}>
-            <Text style={styles.switchText}>{isLogin ? "Don't have an account? Sign Up" : "Already have an account? Sign In"}</Text>
-          </TouchableOpacity>
         </View>
-      </View>
-    </KeyboardAwareScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const getStyles = (COLORS) => StyleSheet.create({
-  container: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }, // FIXED: flexGrow ensures it centers properly!
+  container: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
   inner: { width: '100%', alignItems: 'center' },
   logo: { fontSize: 40, fontWeight: '900', color: COLORS.primary, marginBottom: 10, letterSpacing: -1 },
   subtitle: { fontSize: 16, color: COLORS.textMuted, marginBottom: 30 },

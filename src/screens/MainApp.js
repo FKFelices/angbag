@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, FlatList, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, FlatList, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDashboardData } from '../hooks/useDashboardData';
 import { darkTheme, lightTheme } from '../theme/colors';
@@ -60,9 +60,8 @@ export default function MainApp({ session }) {
   const [newWalletName, setNewWalletName] = useState('');
   const [newWalletBalance, setNewWalletBalance] = useState('');
 
-  // --- NEW: Wallet Selection State ---
-  const [selectedWalletId, setSelectedWalletId] = useState('angbag_cash');
-  const allWallets = [{ id: 'angbag_cash', name: 'Angbag Cash', balance: currentBalance }, ...externalWallets];
+  const [selectedWalletId, setSelectedWalletId] = useState('personal_cash');
+  const allWallets = [{ id: 'personal_cash', name: 'Personal Cash', balance: currentBalance }, ...externalWallets];
 
   useEffect(() => {
     const backAction = () => { if (activeTab === 'coop' && selectedPod) { setSelectedPod(null); setTxLimit(6); setTransactions([]); setGoals([]); return true; } return false; };
@@ -72,9 +71,8 @@ export default function MainApp({ session }) {
 
   function openProfile() { setEditName(userName); setEditAvatar(userAvatar); setProfileModalVisible(true); }
   
-  // --- UPDATED: Reset wallet selection when opening modals ---
-  function openAddExpense() { setEditingItem(null); setNewTitle(''); setNewAmount(''); setTxType('expense'); setSelectedWalletId('angbag_cash'); setModalVisible(true); }
-  function openContributeModal(item, type) { setSelectedItem(item); setContribType(type); setContribAmount(''); setSelectedWalletId('angbag_cash'); setContribModalVisible(true); }
+  function openAddExpense() { setEditingItem(null); setNewTitle(''); setNewAmount(''); setTxType('expense'); setSelectedWalletId('personal_cash'); setModalVisible(true); }
+  function openContributeModal(item, type) { setSelectedItem(item); setContribType(type); setContribAmount(''); setSelectedWalletId('personal_cash'); setContribModalVisible(true); }
   
   function openEditExpense(item) { setEditingItem(item); setNewTitle(item.title); setNewAmount(item.amount.toString()); setTxType(item.type); setModalVisible(true); }
   function openAddGoal() { setEditingItem(null); setGoalTitle(''); setGoalTarget(''); setGoalModalVisible(true); }
@@ -97,7 +95,7 @@ export default function MainApp({ session }) {
           
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.walletScroll}>
             <View style={[styles.walletPill, { backgroundColor: COLORS.lightBlue, borderColor: COLORS.primary, borderWidth: 1 }]}>
-               <Text style={[styles.walletName, { color: COLORS.primary }]}>Cash</Text>
+               <Text style={[styles.walletName, { color: COLORS.primary }]}>Personal Cash</Text>
                <Text style={[styles.walletBal, { color: COLORS.primary }]}>₱{currentBalance.toLocaleString()}</Text>
             </View>
             
@@ -224,8 +222,35 @@ export default function MainApp({ session }) {
       )}
 
       <View style={styles.bottomNav}>
-        <TouchableOpacity style={[styles.navItem, activeTab === 'solo' && styles.navItemActive]} onPress={() => { setActiveTab('solo'); setTxLimit(6); setTransactions([]); setGoals([]); }}><Ionicons name={activeTab === 'solo' ? "person" : "person-outline"} size={20} color={activeTab === 'solo' ? COLORS.primary : COLORS.textLight} style={{ marginBottom: 2 }} /><Text style={[styles.navText, activeTab === 'solo' && styles.navTextActive]}>Personal</Text></TouchableOpacity>
-        <TouchableOpacity style={[styles.navItem, activeTab === 'coop' && styles.navItemActive]} onPress={() => { setActiveTab('coop'); setSelectedPod(null); setTxLimit(6); setTransactions([]); setGoals([]); }}><Ionicons name={activeTab === 'coop' ? "people" : "people-outline"} size={22} color={activeTab === 'coop' ? COLORS.primary : COLORS.textLight} style={{ marginBottom: 2 }} /><Text style={[styles.navText, activeTab === 'coop' && styles.navTextActive]}>Shared</Text></TouchableOpacity>
+        <TouchableOpacity 
+          style={[styles.navItem, activeTab === 'solo' && styles.navItemActive]} 
+          onPress={() => { 
+            // FIX: Only trigger refresh if actually changing tabs
+            if (activeTab !== 'solo') {
+              setActiveTab('solo'); 
+              setTxLimit(6); 
+              setTransactions([]); 
+              setGoals([]); 
+            }
+          }}>
+          <Ionicons name={activeTab === 'solo' ? "person" : "person-outline"} size={20} color={activeTab === 'solo' ? COLORS.primary : COLORS.textLight} style={{ marginBottom: 2 }} />
+          <Text style={[styles.navText, activeTab === 'solo' && styles.navTextActive]}>Personal</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity 
+          style={[styles.navItem, activeTab === 'coop' && styles.navItemActive]} 
+          onPress={() => { 
+            if (activeTab !== 'coop') {
+              setActiveTab('coop'); 
+              setSelectedPod(null); 
+              setTxLimit(6); 
+              setTransactions([]); 
+              setGoals([]); 
+            }
+          }}>
+          <Ionicons name={activeTab === 'coop' ? "people" : "people-outline"} size={22} color={activeTab === 'coop' ? COLORS.primary : COLORS.textLight} style={{ marginBottom: 2 }} />
+          <Text style={[styles.navText, activeTab === 'coop' && styles.navTextActive]}>Shared</Text>
+        </TouchableOpacity>
       </View>
 
       <InitialBalanceModal visible={needsInitialSetup} amount={initialAmount} setAmount={setInitialAmount} onSave={() => saveInitialBalance(initialAmount)} COLORS={COLORS} />
@@ -233,12 +258,10 @@ export default function MainApp({ session }) {
       <MembersModal visible={isMembersModalVisible} onClose={() => setMembersModalVisible(false)} podName={selectedPod?.name} members={currentPodMembers} COLORS={COLORS} />
       <ProfileModal visible={isProfileModalVisible} onClose={() => setProfileModalVisible(false)} userName={userName} editName={editName} setEditName={setEditName} editAvatar={editAvatar} onPickImage={() => pickImage(setEditAvatar)} onSave={() => saveProfile(editName, editAvatar, () => setProfileModalVisible(false))} onSignOut={() => supabase.auth.signOut()} COLORS={COLORS} />
       
-      {/* UPDATED: Passing wallet selection down to Entry Modal */}
       <EntryModal visible={isModalVisible} onClose={() => setModalVisible(false)} isEditing={!!editingItem} activeTab={activeTab} txType={txType} setTxType={setTxType} title={newTitle} setTitle={setNewTitle} amount={newAmount} setAmount={setNewAmount} wallets={allWallets} selectedWalletId={selectedWalletId} setSelectedWalletId={setSelectedWalletId} onSave={() => saveExpense(editingItem, newTitle, newAmount, txType, selectedWalletId, () => setModalVisible(false))} COLORS={COLORS} />
       
       <GoalModal visible={isGoalModalVisible} onClose={() => setGoalModalVisible(false)} isEditing={!!editingItem} title={goalTitle} setTitle={setGoalTitle} target={goalTarget} setTarget={setGoalTarget} onSave={() => saveGoal(editingItem, goalTitle, goalTarget, () => setGoalModalVisible(false))} COLORS={COLORS} />
       
-      {/* UPDATED: Passing wallet selection down to Contribute Modal */}
       <ContributeModal visible={isContribModalVisible} onClose={() => setContribModalVisible(false)} type={contribType} itemTitle={selectedItem?.title} currentBalance={grandTotal} amount={contribAmount} setAmount={setContribAmount} wallets={allWallets} selectedWalletId={selectedWalletId} setSelectedWalletId={setSelectedWalletId} onSave={() => contribute(selectedItem, contribType, contribAmount, selectedWalletId, () => setContribModalVisible(false))} COLORS={COLORS} />
       
       <PodModal visible={isPodModalVisible} onClose={() => setPodModalVisible(false)} actionType={podActionType} inputValue={podInputValue} setInputValue={setPodInputValue} onSave={() => podActionType === 'create' ? createPod(podInputValue, () => setPodModalVisible(false)) : joinPod(podInputValue, () => setPodModalVisible(false))} COLORS={COLORS} />
@@ -248,7 +271,7 @@ export default function MainApp({ session }) {
 }
 
 const getStyles = (COLORS) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background, paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 },
+  container: { flex: 1, backgroundColor: COLORS.background },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginTop: 15, marginBottom: 10 },
   greeting: { fontSize: 28, fontWeight: '900', color: COLORS.primary, letterSpacing: -1 },
   headerActions: { flexDirection: 'row', alignItems: 'center' },

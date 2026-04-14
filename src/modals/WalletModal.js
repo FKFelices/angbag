@@ -1,6 +1,5 @@
 import { useRef } from 'react';
-import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function WalletModal({ visible, onClose, walletName, setWalletName, walletBalance, setWalletBalance, onSave, COLORS }) {
   const balanceRef = useRef(null);
@@ -8,27 +7,33 @@ export default function WalletModal({ visible, onClose, walletName, setWalletNam
 
   return (
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
-      <KeyboardAwareScrollView contentContainerStyle={styles.modalOverlay} keyboardShouldPersistTaps="handled">
-        <View style={styles.modalContent}>
-          <Text style={styles.modalHeader}>Add Other Peso Wallet/Bank</Text>
-          <Text style={styles.modalSubtitle}>Doesn't track the actual transactions done inside the wallet like gcash etc.*</Text>
-          
-          <TextInput style={styles.input} placeholderTextColor={COLORS.textLight} placeholder="Wallet Name (e.g., GCash)" value={walletName} onChangeText={setWalletName} returnKeyType="next" onSubmitEditing={() => balanceRef.current?.focus()} />
-          <TextInput ref={balanceRef} style={styles.input} placeholderTextColor={COLORS.textLight} placeholder="Current Balance (₱)" value={walletBalance} onChangeText={setWalletBalance} keyboardType="numeric" returnKeyType="done" onSubmitEditing={onSave} />
-          
-          <View style={styles.modalActions}>
-            <TouchableOpacity style={styles.cancelButton} onPress={onClose}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.saveButton} onPress={onSave}><Text style={styles.saveText}>Save Wallet</Text></TouchableOpacity>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={styles.modalHeader}>Add External Wallet</Text>
+              <Text style={styles.modalSubtitle}>Manual tracking for BPI, GCash, Maya, etc.</Text>
+              
+              <TextInput style={styles.input} placeholderTextColor={COLORS.textLight} placeholder="Wallet Name (e.g., GCash)" value={walletName} onChangeText={setWalletName} returnKeyType="next" onSubmitEditing={() => balanceRef.current?.focus()} />
+              <TextInput ref={balanceRef} style={styles.input} placeholderTextColor={COLORS.textLight} placeholder="Current Balance (₱)" value={walletBalance} onChangeText={setWalletBalance} keyboardType="numeric" returnKeyType="done" onSubmitEditing={onSave} />
+              
+              <View style={styles.modalActions}>
+                <TouchableOpacity style={styles.cancelButton} onPress={onClose}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.saveButton} onPress={onSave}><Text style={styles.saveText}>Save Wallet</Text></TouchableOpacity>
+              </View>
+            </ScrollView>
+
           </View>
         </View>
-      </KeyboardAwareScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const getStyles = (COLORS) => StyleSheet.create({
-  modalOverlay: { flexGrow: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: COLORS.card, padding: 25, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: COLORS.card, padding: 25, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '90%' },
   modalHeader: { fontSize: 20, fontWeight: 'bold', marginBottom: 5, color: COLORS.textMain },
   modalSubtitle: { fontSize: 13, color: COLORS.textMuted, marginBottom: 20 },
   input: { backgroundColor: COLORS.border, padding: 15, borderRadius: 10, marginBottom: 15, fontSize: 16, color: COLORS.textMain },

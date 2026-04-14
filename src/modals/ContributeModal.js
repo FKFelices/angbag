@@ -1,33 +1,55 @@
-import { Keyboard, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-export default function ContributeModal({ visible, onClose, type, itemTitle, currentBalance, amount, setAmount, onSave, COLORS }) {
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+
+export default function ContributeModal({ visible, onClose, type, itemTitle, amount, setAmount, onSave, wallets, selectedWalletId, setSelectedWalletId, COLORS }) {
   const styles = getStyles(COLORS);
+
   return (
     <Modal visible={visible} animationType="fade" transparent={true} onRequestClose={onClose}>
-      <KeyboardAwareScrollView 
-              contentContainerStyle={styles.modalOverlay} 
-              keyboardShouldPersistTaps="handled"
-              extraScrollHeight={20} // Gives a little breathing room above the keyboard
-            >
-        <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={Keyboard.dismiss} />
-        <View style={styles.modalContent}>
-          <Text style={styles.modalHeader}>{type === 'goal' ? 'Add Funds' : 'Pay Share'}: {itemTitle}</Text>
-          <Text style={styles.modalSubtitle}>Current Balance: ₱{currentBalance.toFixed(2)}</Text>
-          <TextInput style={styles.input} placeholderTextColor={COLORS.textLight} placeholder="Amount to Pay (₱)" value={amount} onChangeText={setAmount} keyboardType="numeric" returnKeyType="done" />
-          <View style={styles.modalActions}>
-            <TouchableOpacity style={styles.cancelButton} onPress={onClose}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.saveButton} onPress={onSave}><Text style={styles.saveText}>Confirm Payment</Text></TouchableOpacity>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={styles.modalHeader}>{type === 'goal' ? 'Add Funds' : 'Pay Share'}: {itemTitle}</Text>
+              
+              <Text style={styles.inputLabel}>Select Wallet</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.walletScroll}>
+                {wallets.map(w => (
+                  <TouchableOpacity key={w.id} style={[styles.walletPill, selectedWalletId === w.id && styles.walletPillActive]} onPress={() => setSelectedWalletId(w.id)}>
+                      <Text style={[styles.walletPillText, selectedWalletId === w.id && styles.walletPillTextActive]}>{w.name}</Text>
+                      <Text style={[styles.walletPillBal, selectedWalletId === w.id && styles.walletPillTextActive]}>₱{w.balance.toLocaleString()}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              <TextInput style={styles.input} placeholderTextColor={COLORS.textLight} placeholder="Amount to Pay (₱)" value={amount} onChangeText={setAmount} keyboardType="numeric" returnKeyType="done" />
+              
+              <View style={styles.modalActions}>
+                <TouchableOpacity style={styles.cancelButton} onPress={onClose}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.saveButton} onPress={onSave}><Text style={styles.saveText}>Confirm Payment</Text></TouchableOpacity>
+              </View>
+            </ScrollView>
+
           </View>
         </View>
-      </KeyboardAwareScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
+
 const getStyles = (COLORS) => StyleSheet.create({
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: COLORS.card, padding: 25, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
-  modalHeader: { fontSize: 20, fontWeight: 'bold', marginBottom: 5, color: COLORS.textMain },
-  modalSubtitle: { fontSize: 14, color: COLORS.textLight, marginBottom: 20 },
+  modalContent: { backgroundColor: COLORS.card, padding: 25, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '90%' },
+  modalHeader: { fontSize: 20, fontWeight: 'bold', marginBottom: 20, color: COLORS.textMain },
+  
+  inputLabel: { fontSize: 13, fontWeight: '600', color: COLORS.textMuted, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
+  walletScroll: { flexDirection: 'row', marginBottom: 20 },
+  walletPill: { backgroundColor: COLORS.border, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 10, marginRight: 10, borderWidth: 1, borderColor: COLORS.border },
+  walletPillActive: { backgroundColor: COLORS.lightBlue, borderColor: COLORS.primary },
+  walletPillText: { fontSize: 14, fontWeight: '600', color: COLORS.textMuted, marginBottom: 2 },
+  walletPillTextActive: { color: COLORS.primary },
+  walletPillBal: { fontSize: 12, fontWeight: 'bold', color: COLORS.textMain },
+
   input: { backgroundColor: COLORS.border, padding: 15, borderRadius: 10, marginBottom: 15, fontSize: 16, color: COLORS.textMain },
   modalActions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
   cancelButton: { flex: 1, padding: 15, alignItems: 'center', backgroundColor: COLORS.border, borderRadius: 10, marginRight: 10 },
