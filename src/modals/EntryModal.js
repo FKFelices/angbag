@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import TextRecognition from '@react-native-ml-kit/text-recognition';
+import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-// --- THE NATIVE IMAGE EDITOR ---
-import * as ImageManipulator from 'expo-image-manipulator';
 
 export default function EntryModal({ visible, onClose, isEditing, activeTab, txType, setTxType, title, setTitle, amount, setAmount, onSave, wallets, selectedWalletId, setSelectedWalletId, COLORS }) {
   const amountInputRef = useRef(null);
@@ -20,7 +19,6 @@ export default function EntryModal({ visible, onClose, isEditing, activeTab, txT
   async function handleSnapReceipt() {
     let result = await ImagePicker.launchImageLibraryAsync({ 
       mediaTypes: ['images'], 
-      // Keep initial quality high so the AI can read the text clearly first!
       quality: 1.0, 
     });
 
@@ -29,16 +27,13 @@ export default function EntryModal({ visible, onClose, isEditing, activeTab, txT
       const originalWidth = result.assets[0].width;
       const originalHeight = result.assets[0].height;
       
-      // Immediately pin the image so the user knows it's working
       setReceiptImage(originalUri);
       setIsScanning(true);
 
       try {
-        // 1. Run the AI
         const recognitionResult = await TextRecognition.recognize(originalUri);
         const textLower = recognitionResult.text.toLowerCase();
 
-        // 2. Wallet Parser
         let foundWallet = false;
         for (const wallet of wallets) {
           if (textLower.includes(wallet.name.toLowerCase())) {
@@ -48,7 +43,6 @@ export default function EntryModal({ visible, onClose, isEditing, activeTab, txT
           }
         }
 
-        // 3. The "Max Value" Parser
         const currencyRegex = /[0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2}/g;
         const allMatches = recognitionResult.text.match(currencyRegex);
 
@@ -76,12 +70,10 @@ export default function EntryModal({ visible, onClose, isEditing, activeTab, txT
           }
         }
 
-        // 4. Find the Exact Bounding Box of the Total
         if (maxProbableTotal > 0 && recognitionResult.lines) {
           recognitionResult.lines.forEach(line => {
             if (line.elements) {
               line.elements.forEach(element => {
-                // If this specific word contains our max total, save its location!
                 if (element.text.includes(maxProbableTotal.toString())) {
                   targetElement = element;
                 }
@@ -90,15 +82,13 @@ export default function EntryModal({ visible, onClose, isEditing, activeTab, txT
           });
         }
 
-        // --- 5. THE MINI PHOTOSHOP (CROP & COMPRESS) ---
         let finalImageUri = originalUri;
         let actions = [];
 
         if (targetElement && targetElement.boundingBox) {
           const { boundingBox } = targetElement;
-          const padding = 60; // Adds a nice border around the text
+          const padding = 60; 
 
-          // Math to ensure our crop box doesn't accidentally go off the edge of the photo
           const originX = Math.max(0, boundingBox.left - padding);
           const originY = Math.max(0, boundingBox.top - padding);
           
@@ -108,19 +98,15 @@ export default function EntryModal({ visible, onClose, isEditing, activeTab, txT
           const cropWidth = Math.min(boundingBox.width + (padding * 2), maxAvailableWidth);
           const cropHeight = Math.min(boundingBox.height + (padding * 2), maxAvailableHeight);
 
-          // Tell the manipulator to crop it
           actions.push({ crop: { originX, originY, width: cropWidth, height: cropHeight } });
         }
 
-        // Run the manipulator! 
-        // Notice we ALWAYS run it, even if we didn't find a crop box, so we can apply the `compress: 0.4`
         const manipResult = await ImageManipulator.manipulateAsync(
           originalUri,
-          actions, // Will be empty if no total was found, which is fine!
-          { compress: 0.4, format: ImageManipulator.SaveFormat.JPEG } // 0.4 means reduce file size by 60%!
+          actions, 
+          { compress: 0.4, format: ImageManipulator.SaveFormat.JPEG } 
         );
 
-        // Update the UI with the final, lightweight, zoomed-in image
         setReceiptImage(manipResult.uri);
 
       } catch (error) {
@@ -133,16 +119,19 @@ export default function EntryModal({ visible, onClose, isEditing, activeTab, txT
 
   return (
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
-      {/* FIX: Use undefined for Android so the OS handles the modal keyboard natively */}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* 🚨 FIX 1: Force Android to use padding to push the modal up */}
+      <KeyboardAvoidingView 
+        style={{ flex: 1 }} 
+        behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             
-            {/* FIX: Add contentContainerStyle with paddingBottom so the Save button isn't cut off */}
+            {/* 🚨 FIX 2 & 3: flexGrow fixes the phantom hitbox, "always" stops the keyboard from stealing taps */}
             <ScrollView 
-              contentContainerStyle={{ paddingBottom: 20 }} 
+              contentContainerStyle={{ paddingBottom: 30, flexGrow: 1 }} 
               showsVerticalScrollIndicator={false} 
-              keyboardShouldPersistTaps="handled"
+              keyboardShouldPersistTaps="always"
             >
               
               <View style={styles.headerRow}>
@@ -162,7 +151,6 @@ export default function EntryModal({ visible, onClose, isEditing, activeTab, txT
 
               {receiptImage && (
                 <View style={styles.receiptPreviewContainer}>
-                  {/* Notice resizeMode is 'contain' so the crop isn't distorted */}
                   <Image source={{ uri: receiptImage }} style={styles.receiptImage} resizeMode="contain" />
                   <TouchableOpacity style={styles.removeImageBtn} onPress={() => setReceiptImage(null)}>
                     <Ionicons name="close-circle" size={24} color={COLORS.danger} />
@@ -173,7 +161,7 @@ export default function EntryModal({ visible, onClose, isEditing, activeTab, txT
               {!isEditing && (
                 <View>
                   <Text style={styles.inputLabel}>Select Wallet</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.walletScroll}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.walletScroll} keyboardShouldPersistTaps="always">
                     {wallets.map(w => (
                       <TouchableOpacity key={w.id} style={[styles.walletPill, selectedWalletId === w.id && styles.walletPillActive]} onPress={() => setSelectedWalletId(w.id)}>
                           <Text style={[styles.walletPillText, selectedWalletId === w.id && styles.walletPillTextActive]}>{w.name}</Text>
@@ -215,7 +203,7 @@ const getStyles = (COLORS) => StyleSheet.create({
   scanButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.lightBlue, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 20 },
   scanButtonText: { color: COLORS.primary, fontWeight: 'bold', fontSize: 12, marginLeft: 4 },
   
-  receiptPreviewContainer: { position: 'relative', marginBottom: 20, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.border, backgroundColor: '#000' }, // Black background helps contrast cropped white receipts
+  receiptPreviewContainer: { position: 'relative', marginBottom: 20, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.border, backgroundColor: '#000' }, 
   receiptImage: { width: '100%', height: 180 }, 
   removeImageBtn: { position: 'absolute', top: 5, right: 5, backgroundColor: 'rgba(255,255,255,0.8)', borderRadius: 15, zIndex: 10 },
 

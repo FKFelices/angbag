@@ -12,6 +12,8 @@ export function useDashboardData(userId) {
 
   const [transactions, setTransactions] = useState([]);
   const [goals, setGoals] = useState([]);
+  const [bills, setBills] = useState([]); // 🚨 NEW
+  
   const [currentBalance, setCurrentBalance] = useState(0); 
   const [myPods, setMyPods] = useState([]);
   const [currentPodMembers, setCurrentPodMembers] = useState([]);
@@ -43,9 +45,11 @@ export function useDashboardData(userId) {
     try {
       const cachedTx = await AsyncStorage.getItem(`@tx_${userId}`);
       const cachedGoals = await AsyncStorage.getItem(`@goals_${userId}`);
+      const cachedBills = await AsyncStorage.getItem(`@bills_${userId}`);
       const cachedBal = await AsyncStorage.getItem(`@bal_${userId}`);
       if (cachedTx) setTransactions(JSON.parse(cachedTx));
       if (cachedGoals) setGoals(JSON.parse(cachedGoals));
+      if (cachedBills) setBills(JSON.parse(cachedBills));
       if (cachedBal) setCurrentBalance(parseFloat(cachedBal));
     } catch (e) { console.log("Cache load error", e); }
   }
@@ -85,6 +89,8 @@ export function useDashboardData(userId) {
     let txQuery = supabase.from('transactions').select('*, profiles(full_name, avatar_url), pods(name), wallets(name)').order('created_at', { ascending: false }).limit(txLimit);
     let goalQuery = supabase.from('goals').select('*').order('created_at', { ascending: false });
     let walletQuery = supabase.from('wallets').select('*').eq('user_id', userId).order('created_at', { ascending: true });
+    // 🚨 NEW: Fetch Bills
+    let billQuery = supabase.from('bills').select('*').eq('user_id', userId).order('next_due_date', { ascending: true });
 
     if (activeTab === 'solo') {
       txQuery = txQuery.eq('payer_id', userId).neq('type', 'bill'); 
@@ -94,7 +100,7 @@ export function useDashboardData(userId) {
       goalQuery = goalQuery.eq('pod_id', selectedPod.id);
     }
 
-    const [txRes, goalRes, walletRes] = await Promise.all([txQuery, goalQuery, walletQuery]);
+    const [txRes, goalRes, walletRes, billRes] = await Promise.all([txQuery, goalQuery, walletQuery, billQuery]);
     if (currentFetchId !== fetchIdRef.current) return;
 
     if (!txRes.error) {
@@ -107,6 +113,11 @@ export function useDashboardData(userId) {
     }
     if (!walletRes.error) {
       setExternalWallets(walletRes.data);
+    }
+    // 🚨 NEW: Set Bills
+    if (!billRes.error) {
+      setBills(billRes.data);
+      if (activeTab === 'solo') AsyncStorage.setItem(`@bills_${userId}`, JSON.stringify(billRes.data));
     }
 
     const { data: allMyTx } = await supabase.from('transactions').select('amount, type, wallet_id').eq('payer_id', userId);
@@ -129,32 +140,38 @@ export function useDashboardData(userId) {
     setLoading(false);
   }
 
-  async function addExternalWallet(name, balance, onSuccess) {
-    if (!name || !balance) return Alert.alert('Required', 'Please enter a name and balance.');
+  // 🚨 NEW: Bill Logic
+  async function saveBill(editingItem, title, amount, type, frequency, dueDay, onSuccess) {
+    Keyboard.dismiss();
+    if (!title || !amount) return Alert.alert('Required', 'Please fill all fields.');
+
     setLoading(true);
-    const { error } = await supabase.from('wallets').insert([{ user_id: userId, name, balance: parseFloat(balance) }]);
-    if (!error) { 
-      await supabase.from('transactions').insert([{ title: `linked a new wallet: ${name}`, amount: 0, type: 'system', payer_id: userId, is_settled: true }]);
-      onSuccess(); 
-      fetchDashboardData(); 
-    } else Alert.alert("Error", error.message);
+    if (editingItem) {
+      await supabase.from('bills').update({ title, amount: parseFloat(amount), type, frequency }).eq('id', editingItem.id);
+    } else {
+      if (!dueDay) { setLoading(false); return Alert.alert('Required', 'Please enter a due day.'); }
+      
+      let nextDate = new Date();
+      const currentDay = nextDate.getDate();
+      const targetDay = parseInt(dueDay);
+
+      if (currentDay > targetDay) nextDate.setMonth(nextDate.getMonth() + 1);
+      nextDate.setDate(targetDay);
+      
+      const y = nextDate.getFullYear();
+      const m = String(nextDate.getMonth() + 1).padStart(2, '0');
+      const d = String(nextDate.getDate()).padStart(2, '0');
+      const next_due_date = `${y}-${m}-${d}`;
+
+      await supabase.from('bills').insert([{ user_id: userId, title, amount: parseFloat(amount), type, frequency, next_due_date }]);
+    }
+    onSuccess();
+    fetchDashboardData();
     setLoading(false);
   }
 
-  async function deleteExternalWallet(walletId) {
-    setLoading(true);
-    const walletToDelete = externalWallets.find(w => w.id === walletId);
-    const { error } = await supabase.from('wallets').delete().eq('id', walletId);
-    if (!error) { 
-      if (walletToDelete) {
-        await supabase.from('transactions').insert([{ title: `unlinked wallet: ${walletToDelete.name}`, amount: 0, type: 'system', payer_id: userId, is_settled: true }]);
-      }
-      fetchDashboardData(); 
-    } else Alert.alert("Error", error.message);
-    setLoading(false);
-  }
-
-  async function saveExpense(editingItem, newTitle, newAmount, txType, selectedWalletId, onSuccess) {
+  // 🚨 UPDATED: Added payingBillItem param to advance the cycle
+  async function saveExpense(editingItem, newTitle, newAmount, txType, selectedWalletId, payingBillItem, onSuccess) {
     Keyboard.dismiss();
     if (!newTitle || !newAmount) return Alert.alert('Required', 'Please enter a description and amount.');
     const amountNum = parseFloat(newAmount);
@@ -164,7 +181,7 @@ export function useDashboardData(userId) {
     const finalTxType = activeTab === 'coop' ? 'bill' : txType;
 
     if (activeTab === 'solo') {
-      if (selectedWalletId !== 'angbag_cash') {
+      if (selectedWalletId !== 'personal_cash') {
         const wallet = externalWallets.find(w => w.id === selectedWalletId);
         if (finalTxType === 'expense' && amountNum > wallet.balance) return Alert.alert('Insufficient Balance', `Your ${wallet.name} only has ₱${wallet.balance.toFixed(2)}.`);
         
@@ -176,115 +193,68 @@ export function useDashboardData(userId) {
     }
 
     setLoading(true); let error;
+    
+    if (payingBillItem) {
+      const parts = payingBillItem.next_due_date.split('-');
+      // Important: Month is 0-indexed in JS Dates (0 = Jan, 1 = Feb, etc)
+      let currentYear = parseInt(parts[0]);
+      let currentMonth = parseInt(parts[1]) - 1; 
+      let currentDay = parseInt(parts[2]);
+
+      let nextDate = new Date(currentYear, currentMonth, currentDay);
+
+      if (payingBillItem.frequency === 'semi') {
+        // If we just paid the 15th, the next due is the LAST day of the current month
+        if (currentDay === 15) {
+          // Setting day to 0 of the NEXT month gives you the LAST day of the CURRENT month
+          nextDate = new Date(currentYear, currentMonth + 1, 0); 
+        } 
+        // If we just paid the last day, the next due is the 15th of the NEXT month
+        else {
+          nextDate = new Date(currentYear, currentMonth + 1, 15);
+        }
+      } else {
+        // Standard Monthly Logic
+        nextDate.setMonth(nextDate.getMonth() + 1);
+      }
+
+      const y = nextDate.getFullYear();
+      const m = String(nextDate.getMonth() + 1).padStart(2, '0');
+      const d = String(nextDate.getDate()).padStart(2, '0');
+      const formattedNext = `${y}-${m}-${d}`;
+
+      await supabase.from('bills').update({ next_due_date: formattedNext }).eq('id', payingBillItem.id);
+    }
+
     if (editingItem) {
-      const res = await supabase.from('transactions').update({ title: newTitle, amount: amountNum, type: finalTxType, wallet_id: selectedWalletId === 'angbag_cash' ? null : selectedWalletId }).eq('id', editingItem.id); error = res.error;
+      const res = await supabase.from('transactions').update({ title: newTitle, amount: amountNum, type: finalTxType, wallet_id: selectedWalletId === 'personal_cash' ? null : selectedWalletId }).eq('id', editingItem.id); error = res.error;
     } else {
       const res = await supabase.from('transactions').insert([{ 
         title: newTitle, amount: amountNum, type: finalTxType, payer_id: userId, 
         pod_id: activeTab === 'coop' ? selectedPod?.id : null, 
         is_settled: false, paid_amount: 0,
-        wallet_id: selectedWalletId === 'angbag_cash' ? null : selectedWalletId 
+        wallet_id: selectedWalletId === 'personal_cash' ? null : selectedWalletId 
       }]); error = res.error;
     }
     if (!error) { onSuccess(); fetchDashboardData(); } else Alert.alert('Database Error', error.message);
     setLoading(false);
   }
 
-  async function contribute(selectedItem, contribType, contribAmount, selectedWalletId, onSuccess) {
-    Keyboard.dismiss();
-    if (!contribAmount || !selectedItem) return Alert.alert('Required', 'Please enter a payment amount.');
-    const amount = parseFloat(contribAmount);
-    
-    let remaining = contribType === 'goal' ? selectedItem.target_amount - selectedItem.current_amount : selectedItem.amount - (selectedItem.paid_amount || 0);
-    if (amount > remaining) return Alert.alert('Overpayment Blocked', `The remaining balance for this is only ₱${remaining.toFixed(2)}.`);
-
-    let finalTitle = contribType === 'goal' ? `Goal Contribution: ${selectedItem.title}` : `Payment: ${selectedItem.title}`;
-
-    if (selectedWalletId !== 'angbag_cash') {
-      const wallet = externalWallets.find(w => w.id === selectedWalletId);
-      if (amount > wallet.balance) return Alert.alert('Insufficient Balance', `Your ${wallet.name} only has ₱${wallet.balance.toFixed(2)}.`);
-      
-      const newBal = wallet.balance - amount;
-      await supabase.from('wallets').update({ balance: newBal }).eq('id', selectedWalletId);
-    } else {
-      if (amount > currentBalance) return Alert.alert('Insufficient Balance', `Angbag Cash only has ₱${currentBalance.toFixed(2)}.`);
-    }
-    
-    setLoading(true);
-    if (contribType === 'goal') {
-      await supabase.from('goal_contributions').insert([{ goal_id: selectedItem.id, user_id: userId, amount }]);
-      await supabase.from('goals').update({ current_amount: selectedItem.current_amount + amount }).eq('id', selectedItem.id);
-      await supabase.from('transactions').insert([{ title: finalTitle, amount: amount, type: 'expense', payer_id: userId, pod_id: activeTab === 'coop' ? selectedPod.id : null, is_settled: true, wallet_id: selectedWalletId === 'angbag_cash' ? null : selectedWalletId }]);
-    } else if (contribType === 'expense') {
-      const newPaidAmount = (selectedItem.paid_amount || 0) + amount;
-      const isNowSettled = newPaidAmount >= selectedItem.amount;
-      await supabase.from('transactions').update({ paid_amount: newPaidAmount, is_settled: isNowSettled }).eq('id', selectedItem.id);
-      await supabase.from('transactions').insert([{ title: finalTitle, amount: amount, type: 'expense', payer_id: userId, pod_id: selectedPod.id, is_settled: true, wallet_id: selectedWalletId === 'angbag_cash' ? null : selectedWalletId }]);
-    }
-    onSuccess(); fetchDashboardData(); setLoading(false);
-  }
-
-  async function saveInitialBalance(amount) {
-    if (!amount) return Alert.alert('Required', 'Please enter your starting balance.');
-    setLoading(true); Keyboard.dismiss();
-    const { error } = await supabase.from('transactions').insert([{ title: 'Initial Balance', amount: parseFloat(amount), type: 'income', payer_id: userId, is_settled: false, paid_amount: 0 }]);
-    if (!error) { setNeedsInitialSetup(false); fetchDashboardData(); } else Alert.alert('Error', error.message);
-    setLoading(false);
-  }
-  async function saveProfile(editName, editAvatar, onSuccess) {
-    setLoading(true); Keyboard.dismiss();
-    const { error } = await supabase.from('profiles').update({ full_name: editName, avatar_url: editAvatar }).eq('id', userId);
-    if (!error) { setUserName(editName); setUserAvatar(editAvatar); onSuccess(); fetchDashboardData(); } else Alert.alert('Error', error.message);
-    setLoading(false);
-  }
-  async function pickImage(setEditAvatar) {
-    let result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.5, base64: true });
-    if (!result.canceled) {
-      setLoading(true); const base64Img = result.assets[0].base64; const ext = result.assets[0].uri.substring(result.assets[0].uri.lastIndexOf(".") + 1); const fileName = `${userId}_${Date.now()}.${ext}`; 
-      const { error } = await supabase.storage.from('avatars').upload(fileName, decode(base64Img), { contentType: `image/${ext}` });
-      if (error) Alert.alert("Upload Error", error.message); else { const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(fileName); setEditAvatar(publicUrl); }
-      setLoading(false);
-    }
-  }
-  async function createPod(podName, onSuccess) {
-    if (!podName) return; setLoading(true); Keyboard.dismiss();
-    const { data: newPod } = await supabase.from('pods').insert([{ name: podName }]).select().single();
-    if (newPod) {
-      await supabase.from('pod_members').insert([{ pod_id: newPod.id, user_id: userId, role: 'admin' }]);
-      await supabase.from('transactions').insert([{ title: 'created this group', amount: 0, type: 'system', payer_id: userId, pod_id: newPod.id, is_settled: true }]);
-      onSuccess(); fetchMyPods(); 
-    }
-    setLoading(false);
-  }
-  async function joinPod(inviteCode, onSuccess) {
-    if (!inviteCode) return; setLoading(true); Keyboard.dismiss();
-    const targetPodId = inviteCode.trim();
-    const { error } = await supabase.from('pod_members').insert([{ pod_id: targetPodId, user_id: userId, role: 'member' }]);
-    if (error) Alert.alert('Join Failed', 'Invalid Invite Code or you are already a member.');
-    else { 
-      await supabase.from('transactions').insert([{ title: 'joined the group', amount: 0, type: 'system', payer_id: userId, pod_id: targetPodId, is_settled: true }]);
-      onSuccess(); fetchMyPods(); 
-    }
-    setLoading(false);
-  }
-  async function saveGoal(editingItem, goalTitle, goalTarget, onSuccess) {
-    Keyboard.dismiss();
-    if (!goalTitle || !goalTarget) return Alert.alert('Required', 'Please enter a goal name and target amount.');
-    const targetNum = parseFloat(goalTarget);
-    if (editingItem && editingItem.created_by !== userId) return Alert.alert('Unauthorized Edit', 'You cannot edit this goal because you did not create it.');
-    setLoading(true); let error;
-    if (editingItem) {
-      const res = await supabase.from('goals').update({ title: goalTitle, target_amount: targetNum }).eq('id', editingItem.id); error = res.error;
-    } else {
-      const res = await supabase.from('goals').insert([{ title: goalTitle, target_amount: targetNum, current_amount: 0, created_by: userId, pod_id: activeTab === 'coop' ? selectedPod?.id : null }]); error = res.error;
-      if (!error && activeTab === 'coop') await supabase.from('transactions').insert([{ title: `added a new goal: ${goalTitle}`, amount: 0, type: 'system', payer_id: userId, pod_id: selectedPod.id, is_settled: true }]);
-    }
-    if (!error) { onSuccess(); fetchDashboardData(); } else Alert.alert('Database Error', error.message);
-    setLoading(false);
-  }
+  // ... (Keep addExternalWallet, deleteExternalWallet, contribute, saveInitialBalance, saveProfile, pickImage, createPod, joinPod, saveGoal unchanged) ...
+  async function addExternalWallet(name, balance, onSuccess) { if (!name || !balance) return Alert.alert('Required', 'Please enter a name and balance.'); setLoading(true); const { error } = await supabase.from('wallets').insert([{ user_id: userId, name, balance: parseFloat(balance) }]); if (!error) { await supabase.from('transactions').insert([{ title: `linked a new wallet: ${name}`, amount: 0, type: 'system', payer_id: userId, is_settled: true }]); onSuccess(); fetchDashboardData(); } else Alert.alert("Error", error.message); setLoading(false); }
+  async function deleteExternalWallet(walletId) { setLoading(true); const walletToDelete = externalWallets.find(w => w.id === walletId); const { error } = await supabase.from('wallets').delete().eq('id', walletId); if (!error) { if (walletToDelete) { await supabase.from('transactions').insert([{ title: `unlinked wallet: ${walletToDelete.name}`, amount: 0, type: 'system', payer_id: userId, is_settled: true }]); } fetchDashboardData(); } else Alert.alert("Error", error.message); setLoading(false); }
+  async function contribute(selectedItem, contribType, contribAmount, selectedWalletId, onSuccess) { Keyboard.dismiss(); if (!contribAmount || !selectedItem) return Alert.alert('Required', 'Please enter a payment amount.'); const amount = parseFloat(contribAmount); let remaining = contribType === 'goal' ? selectedItem.target_amount - selectedItem.current_amount : selectedItem.amount - (selectedItem.paid_amount || 0); if (amount > remaining) return Alert.alert('Overpayment Blocked', `The remaining balance for this is only ₱${remaining.toFixed(2)}.`); let finalTitle = contribType === 'goal' ? `Goal Contribution: ${selectedItem.title}` : `Payment: ${selectedItem.title}`; if (selectedWalletId !== 'personal_cash') { const wallet = externalWallets.find(w => w.id === selectedWalletId); if (amount > wallet.balance) return Alert.alert('Insufficient Balance', `Your ${wallet.name} only has ₱${wallet.balance.toFixed(2)}.`); const newBal = wallet.balance - amount; await supabase.from('wallets').update({ balance: newBal }).eq('id', selectedWalletId); } else { if (amount > currentBalance) return Alert.alert('Insufficient Balance', `Angbag Cash only has ₱${currentBalance.toFixed(2)}.`); } setLoading(true); if (contribType === 'goal') { await supabase.from('goal_contributions').insert([{ goal_id: selectedItem.id, user_id: userId, amount }]); await supabase.from('goals').update({ current_amount: selectedItem.current_amount + amount }).eq('id', selectedItem.id); await supabase.from('transactions').insert([{ title: finalTitle, amount: amount, type: 'expense', payer_id: userId, pod_id: activeTab === 'coop' ? selectedPod.id : null, is_settled: true, wallet_id: selectedWalletId === 'personal_cash' ? null : selectedWalletId }]); } else if (contribType === 'expense') { const newPaidAmount = (selectedItem.paid_amount || 0) + amount; const isNowSettled = newPaidAmount >= selectedItem.amount; await supabase.from('transactions').update({ paid_amount: newPaidAmount, is_settled: isNowSettled }).eq('id', selectedItem.id); await supabase.from('transactions').insert([{ title: finalTitle, amount: amount, type: 'expense', payer_id: userId, pod_id: selectedPod.id, is_settled: true, wallet_id: selectedWalletId === 'personal_cash' ? null : selectedWalletId }]); } onSuccess(); fetchDashboardData(); setLoading(false); }
+  async function saveInitialBalance(amount) { if (!amount) return Alert.alert('Required', 'Please enter your starting balance.'); setLoading(true); Keyboard.dismiss(); const { error } = await supabase.from('transactions').insert([{ title: 'Initial Balance', amount: parseFloat(amount), type: 'income', payer_id: userId, is_settled: false, paid_amount: 0 }]); if (!error) { setNeedsInitialSetup(false); fetchDashboardData(); } else Alert.alert('Error', error.message); setLoading(false); }
+  async function saveProfile(editName, editAvatar, onSuccess) { setLoading(true); Keyboard.dismiss(); const { error } = await supabase.from('profiles').update({ full_name: editName, avatar_url: editAvatar }).eq('id', userId); if (!error) { setUserName(editName); setUserAvatar(editAvatar); onSuccess(); fetchDashboardData(); } else Alert.alert('Error', error.message); setLoading(false); }
+  async function pickImage(setEditAvatar) { let result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.5, base64: true }); if (!result.canceled) { setLoading(true); const base64Img = result.assets[0].base64; const ext = result.assets[0].uri.substring(result.assets[0].uri.lastIndexOf(".") + 1); const fileName = `${userId}_${Date.now()}.${ext}`; const { error } = await supabase.storage.from('avatars').upload(fileName, decode(base64Img), { contentType: `image/${ext}` }); if (error) Alert.alert("Upload Error", error.message); else { const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(fileName); setEditAvatar(publicUrl); } setLoading(false); } }
+  async function createPod(podName, onSuccess) { if (!podName) return; setLoading(true); Keyboard.dismiss(); const { data: newPod } = await supabase.from('pods').insert([{ name: podName }]).select().single(); if (newPod) { await supabase.from('pod_members').insert([{ pod_id: newPod.id, user_id: userId, role: 'admin' }]); await supabase.from('transactions').insert([{ title: 'created this group', amount: 0, type: 'system', payer_id: userId, pod_id: newPod.id, is_settled: true }]); onSuccess(); fetchMyPods(); } setLoading(false); }
+  async function joinPod(inviteCode, onSuccess) { if (!inviteCode) return; setLoading(true); Keyboard.dismiss(); const targetPodId = inviteCode.trim(); const { error } = await supabase.from('pod_members').insert([{ pod_id: targetPodId, user_id: userId, role: 'member' }]); if (error) Alert.alert('Join Failed', 'Invalid Invite Code or you are already a member.'); else { await supabase.from('transactions').insert([{ title: 'joined the group', amount: 0, type: 'system', payer_id: userId, pod_id: targetPodId, is_settled: true }]); onSuccess(); fetchMyPods(); } setLoading(false); }
+  async function saveGoal(editingItem, goalTitle, goalTarget, onSuccess) { Keyboard.dismiss(); if (!goalTitle || !goalTarget) return Alert.alert('Required', 'Please enter a goal name and target amount.'); const targetNum = parseFloat(goalTarget); if (editingItem && editingItem.created_by !== userId) return Alert.alert('Unauthorized Edit', 'You cannot edit this goal because you did not create it.'); setLoading(true); let error; if (editingItem) { const res = await supabase.from('goals').update({ title: goalTitle, target_amount: targetNum }).eq('id', editingItem.id); error = res.error; } else { const res = await supabase.from('goals').insert([{ title: goalTitle, target_amount: targetNum, current_amount: 0, created_by: userId, pod_id: activeTab === 'coop' ? selectedPod?.id : null }]); error = res.error; if (!error && activeTab === 'coop') await supabase.from('transactions').insert([{ title: `added a new goal: ${goalTitle}`, amount: 0, type: 'system', payer_id: userId, pod_id: selectedPod.id, is_settled: true }]); } if (!error) { onSuccess(); fetchDashboardData(); } else Alert.alert('Database Error', error.message); setLoading(false); }
+  
   async function executeDelete(deleteItem, deleteType, onSuccess) {
     setLoading(true);
-    const table = deleteType === 'goal' ? 'goals' : 'transactions';
+    // 🚨 UPDATED: Handle bill deletions
+    const table = deleteType === 'goal' ? 'goals' : deleteType === 'bill' ? 'bills' : 'transactions';
     const { error } = await supabase.from(table).delete().eq('id', deleteItem.id);
     if (!error) { onSuccess(); fetchDashboardData(); } else Alert.alert('Error', error.message);
     setLoading(false);
@@ -292,10 +262,10 @@ export function useDashboardData(userId) {
 
   return {
     activeTab, setActiveTab, selectedPod, setSelectedPod, txLimit, setTxLimit,
-    transactions, setTransactions, goals, setGoals, currentBalance, myPods, currentPodMembers, notifications,
+    transactions, setTransactions, goals, setGoals, bills, setBills, currentBalance, myPods, currentPodMembers, notifications,
     userName, userAvatar, loading, needsInitialSetup, 
     externalWallets, grandTotal, addExternalWallet, deleteExternalWallet, 
     fetchGroupMembers, saveProfile, pickImage, createPod, joinPod, 
-    saveExpense, saveGoal, contribute, executeDelete, saveInitialBalance 
+    saveExpense, saveGoal, saveBill, contribute, executeDelete, saveInitialBalance 
   };
 }

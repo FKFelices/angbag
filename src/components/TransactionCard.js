@@ -9,7 +9,7 @@ export default function TransactionCard({ item, activeTab, userId, userName, onE
   const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(isMe ? userName : rawName)}&background=random&color=fff&bold=true`;
   const finalAvatar = customAvatar && customAvatar.length > 5 ? customAvatar : fallbackAvatar;
 
-  const walletName = item.wallets?.name || 'Angbag Cash';
+  const walletName = item.wallets?.name || 'Personal Cash';
 
   if (item.type === 'system') {
     return (
