@@ -6,10 +6,11 @@ import { useDashboardData } from '../hooks/useDashboardData';
 import { darkTheme, lightTheme } from '../theme/colors';
 
 import TransactionCard from '../components/TransactionCard';
-import BillModal from '../modals/BillModal'; // 🚨 NEW
+import BillModal from '../modals/BillModal';
 import ContributeModal from '../modals/ContributeModal';
 import EntryModal from '../modals/EntryModal';
 import GoalModal from '../modals/GoalModal';
+import HelpModal from '../modals/HelpModal'; // 🚨 NEW IMPORT
 import InitialBalanceModal from '../modals/InitialBalanceModal';
 import MembersModal from '../modals/MembersModal';
 import NotificationModal from '../modals/NotificationModal';
@@ -25,9 +26,8 @@ export default function MainApp({ session }) {
   const styles = getStyles(COLORS);
 
   const {
-    activeTab, setActiveTab, selectedPod, setSelectedPod, txLimit, setTxLimit, transactions, setTransactions, goals, setGoals, bills, currentBalance, myPods, currentPodMembers, notifications, userName, userAvatar, loading, needsInitialSetup, 
-    externalWallets, grandTotal, addExternalWallet, deleteExternalWallet,
-    fetchGroupMembers, saveProfile, pickImage, createPod, joinPod, saveExpense, saveGoal, saveBill, contribute, executeDelete, saveInitialBalance 
+    activeTab, setActiveTab, selectedPod, setSelectedPod, txLimit, setTxLimit, transactions, setTransactions, goals, setGoals, bills, wallets, myPods, currentPodMembers, notifications, userName, userAvatar, loading, needsInitialSetup, grandTotal, 
+    saveWallet, deleteExternalWallet, fetchGroupMembers, saveProfile, pickImage, createPod, joinPod, saveExpense, saveGoal, saveBill, contribute, executeDelete, saveInitialBalance 
   } = useDashboardData(userId);
 
   const [initialAmount, setInitialAmount] = useState(''); 
@@ -41,13 +41,14 @@ export default function MainApp({ session }) {
   
   const [isMembersModalVisible, setMembersModalVisible] = useState(false);
   const [isNotifModalVisible, setNotifModalVisible] = useState(false);
+  const [isHelpModalVisible, setHelpModalVisible] = useState(false); // 🚨 NEW STATE
   
   const [isModalVisible, setModalVisible] = useState(false);
   const [editingItem, setEditingItem] = useState(null); 
   const [newTitle, setNewTitle] = useState('');
   const [newAmount, setNewAmount] = useState('');
   const [txType, setTxType] = useState('expense'); 
-  const [payingBillItem, setPayingBillItem] = useState(null); // 🚨 NEW: Tracks if we are settling a bill
+  const [payingBillItem, setPayingBillItem] = useState(null); 
   
   const [isGoalModalVisible, setGoalModalVisible] = useState(false);
   const [goalTitle, setGoalTitle] = useState('');
@@ -61,17 +62,19 @@ export default function MainApp({ session }) {
   const [isWalletModalVisible, setWalletModalVisible] = useState(false);
   const [newWalletName, setNewWalletName] = useState('');
   const [newWalletBalance, setNewWalletBalance] = useState('');
+  const [editingWalletId, setEditingWalletId] = useState(null); 
 
-  // 🚨 NEW: Bill Modal State
   const [isBillModalVisible, setBillModalVisible] = useState(false);
   const [billTitle, setBillTitle] = useState('');
   const [billAmount, setBillAmount] = useState('');
   const [billType, setBillType] = useState('expense');
   const [billFreq, setBillFreq] = useState('monthly');
   const [billDay, setBillDay] = useState('');
+  const [billDueMonth, setBillDueMonth] = useState('');
+  const [billWalletId, setBillWalletId] = useState('none'); 
 
-  const [selectedWalletId, setSelectedWalletId] = useState('personal_cash');
-  const allWallets = [{ id: 'personal_cash', name: 'Personal Cash', balance: currentBalance }, ...externalWallets];
+  const [selectedWalletId, setSelectedWalletId] = useState(null);
+  const [dashboardWalletFilter, setDashboardWalletFilter] = useState(null);
 
   useEffect(() => {
     const backAction = () => { if (activeTab === 'coop' && selectedPod) { setSelectedPod(null); setTxLimit(6); setTransactions([]); setGoals([]); return true; } return false; };
@@ -80,32 +83,30 @@ export default function MainApp({ session }) {
   }, [activeTab, selectedPod]);
 
   function openProfile() { setEditName(userName); setEditAvatar(userAvatar); setProfileModalVisible(true); }
-  
-  function openAddExpense() { setEditingItem(null); setPayingBillItem(null); setNewTitle(''); setNewAmount(''); setTxType('expense'); setSelectedWalletId('personal_cash'); setModalVisible(true); }
-  function openContributeModal(item, type) { setSelectedItem(item); setContribType(type); setContribAmount(''); setSelectedWalletId('personal_cash'); setContribModalVisible(true); }
-  
+  function openAddExpense() { setEditingItem(null); setPayingBillItem(null); setNewTitle(''); setNewAmount(''); setTxType('expense'); setSelectedWalletId(wallets[0]?.id); setModalVisible(true); }
+  function openContributeModal(item, type) { setSelectedItem(item); setContribType(type); setContribAmount(''); setSelectedWalletId(wallets[0]?.id); setContribModalVisible(true); }
   function openEditExpense(item) { setEditingItem(item); setPayingBillItem(null); setNewTitle(item.title); setNewAmount(item.amount.toString()); setTxType(item.type); setModalVisible(true); }
   function openAddGoal() { setEditingItem(null); setGoalTitle(''); setGoalTarget(''); setGoalModalVisible(true); }
   function openEditGoal(goal) { setEditingItem(goal); setGoalTitle(goal.title); setGoalTarget(goal.target_amount.toString()); setGoalModalVisible(true); }
   function handleViewMembers(podId) { fetchGroupMembers(podId); setMembersModalVisible(true); }
 
-  // 🚨 NEW: Bill Functions
-  function openAddBill() { setEditingItem(null); setBillTitle(''); setBillAmount(''); setBillType('expense'); setBillFreq('monthly'); setBillDay(''); setBillModalVisible(true); }
-  function openEditBill(bill) { setEditingItem(bill); setBillTitle(bill.title); setBillAmount(bill.amount.toString()); setBillType(bill.type); setBillFreq(bill.frequency); setBillDay(''); setBillModalVisible(true); }
+  function openAddBill(defaultType = 'expense') { setEditingItem(null); setBillTitle(''); setBillAmount(''); setBillType(defaultType); setBillFreq('monthly'); setBillDay(''); setBillDueMonth(''); setBillWalletId('none'); setBillModalVisible(true); }
+  function openEditBill(bill) { setEditingItem(bill); setBillTitle(bill.title); setBillAmount(bill.amount.toString()); setBillType(bill.type); setBillFreq(bill.frequency); setBillDay(''); setBillDueMonth(''); setBillWalletId(bill.wallet_id || 'none'); setBillModalVisible(true); }
   
-  // 🚨 NEW: Magic feature! Opens the Entry Modal prefilled so you can select the wallet and scan a receipt
   function openPayBill(bill) {
-    setEditingItem(null);
-    setNewTitle(`${bill.title} (${bill.frequency})`);
-    setNewAmount(bill.amount.toString());
-    setTxType(bill.type);
-    setSelectedWalletId('personal_cash');
-    setPayingBillItem(bill); // Sets the flag to advance the cycle!
-    setModalVisible(true);
+    setEditingItem(null); setNewTitle(`${bill.title} (${bill.frequency})`); setNewAmount(bill.amount.toString()); setTxType(bill.type); setSelectedWalletId(bill.wallet_id || wallets[0]?.id); setPayingBillItem(bill); setModalVisible(true);
   }
+
+  const displayedTransactions = dashboardWalletFilter 
+    ? transactions.filter(tx => tx.wallet_id === dashboardWalletFilter && tx.type !== 'system')
+    : transactions;
 
   const renderDashboardHeader = () => {
     if (activeTab === 'solo') {
+      const scheduledIncome = bills.filter(b => b.type === 'income');
+      const scheduledExpenses = bills.filter(b => b.type === 'expense');
+      const activeWalletName = dashboardWalletFilter ? wallets.find(w => w.id === dashboardWalletFilter)?.name : null;
+
       return (
         <View style={styles.dashboardContainer}>
           <View style={styles.balanceCard}>
@@ -115,36 +116,63 @@ export default function MainApp({ session }) {
 
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionTitle}>My Wallets</Text>
-            <TouchableOpacity onPress={() => { setNewWalletName(''); setNewWalletBalance(''); setWalletModalVisible(true); }}><Text style={styles.addText}>+ Add Other Wallet</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => { setEditingWalletId(null); setNewWalletName(''); setNewWalletBalance(''); setWalletModalVisible(true); }}>
+              <Text style={styles.addText}>+ Add Other Wallet</Text>
+            </TouchableOpacity>
           </View>
           
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.walletScroll}>
-            <View style={[styles.walletPill, { backgroundColor: COLORS.lightBlue, borderColor: COLORS.primary, borderWidth: 1 }]}>
-               <Text style={[styles.walletName, { color: COLORS.primary }]}>Personal Cash</Text>
-               <Text style={[styles.walletBal, { color: COLORS.primary }]}>₱{currentBalance.toLocaleString()}</Text>
-            </View>
-            
-            {externalWallets.map(wallet => (
-              <TouchableOpacity key={wallet.id} style={styles.walletPill} onLongPress={() => Alert.alert("Unlink Wallet", `Remove ${wallet.name}?`, [{text: "Cancel"}, {text: "Remove", style: "destructive", onPress: () => deleteExternalWallet(wallet.id)}])}>
-                 <Text style={styles.walletName}>{wallet.name}</Text>
-                 <Text style={styles.walletBal}>₱{wallet.balance.toLocaleString()}</Text>
-              </TouchableOpacity>
-            ))}
+            {wallets.map((wallet, index) => {
+              const isSelected = dashboardWalletFilter === wallet.id;
+              
+              return (
+                <TouchableOpacity key={wallet.id} 
+                  style={[ styles.walletPill, isSelected && { backgroundColor: COLORS.lightBlue, borderColor: COLORS.primary, borderWidth: 1 } ]} 
+                  onPress={() => setDashboardWalletFilter(prev => prev === wallet.id ? null : wallet.id)}
+                  onLongPress={() => {
+                    if (index !== 0) {
+                      Alert.alert("Manage Wallet", `${wallet.name}`, [
+                        { text: "Cancel", style: "cancel" },
+                        { text: "Edit", onPress: () => { setEditingWalletId(wallet.id); setNewWalletName(wallet.name); setNewWalletBalance(wallet.balance.toString()); setWalletModalVisible(true); } },
+                        { text: "Delete", style: "destructive", onPress: () => deleteExternalWallet(wallet.id) }
+                      ]);
+                    } else {
+                      Alert.alert("Primary Wallet", "This is your main wallet. It cannot be deleted.", [
+                        { text: "Cancel", style: "cancel" },
+                        { text: "Edit Name", onPress: () => { setEditingWalletId(wallet.id); setNewWalletName(wallet.name); setNewWalletBalance(wallet.balance.toString()); setWalletModalVisible(true); } }
+                      ]);
+                    }
+                  }}>
+                   <Text style={[styles.walletName, isSelected && { color: COLORS.primary }]}>{wallet.name}</Text>
+                   <Text style={[styles.walletBal, isSelected && { color: COLORS.primary }]}>₱{wallet.balance.toLocaleString()}</Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
 
-          {/* 🚨 NEW: Schedules Section */}
           <View style={[styles.sectionHeaderRow, {marginTop: 10}]}>
-            <Text style={styles.sectionTitle}>Scheduled</Text>
-            <TouchableOpacity onPress={openAddBill}><Text style={styles.addText}>+ Add Schedule</Text></TouchableOpacity>
+            <Text style={styles.sectionTitle}>Scheduled Income</Text>
+            <TouchableOpacity onPress={() => openAddBill('income')}><Text style={styles.addText}>+ Add</Text></TouchableOpacity>
           </View>
-          {bills.map(renderBill)}
+          {scheduledIncome.length === 0 && <Text style={styles.emptyText}>No scheduled income yet.</Text>}
+          {scheduledIncome.map(renderBill)}
 
-          <View style={[styles.sectionHeaderRow, {marginTop: 10}]}>
+          <View style={[styles.sectionHeaderRow, {marginTop: 20}]}>
+            <Text style={styles.sectionTitle}>Scheduled Bills</Text>
+            <TouchableOpacity onPress={() => openAddBill('expense')}><Text style={styles.addText}>+ Add</Text></TouchableOpacity>
+          </View>
+          {scheduledExpenses.length === 0 && <Text style={styles.emptyText}>No scheduled bills yet.</Text>}
+          {scheduledExpenses.map(renderBill)}
+
+          <View style={[styles.sectionHeaderRow, {marginTop: 20}]}>
             <Text style={styles.sectionTitle}>My Goals</Text>
             <TouchableOpacity onPress={openAddGoal}><Text style={styles.addText}>+ Add Goal</Text></TouchableOpacity>
           </View>
           {goals.map(renderGoal)}
-          <Text style={[styles.sectionTitle, { marginTop: 15, marginBottom: 10 }]}>Recent Transactions</Text>
+          
+          <Text style={[styles.sectionTitle, { marginTop: 15, marginBottom: 10 }]}>
+            {dashboardWalletFilter ? `Recent Transactions (${activeWalletName})` : `Recent Transactions`}
+          </Text>
         </View>
       );
     } else if (activeTab === 'coop' && selectedPod) {
@@ -200,7 +228,6 @@ export default function MainApp({ session }) {
     );
   };
 
-  // 🚨 NEW: Bill Renderer Component
   const renderBill = (bill) => {
     const parts = bill.next_due_date.split('-');
     const due = new Date(parts[0], parts[1] - 1, parts[2]);
@@ -213,6 +240,8 @@ export default function MainApp({ session }) {
     if (diffDays === 0) { urgencyColor = COLORS.primary; urgencyText = 'Due Today'; }
     else if (diffDays < 0) { urgencyColor = COLORS.danger; urgencyText = `${Math.abs(diffDays)} days overdue`; }
     else if (diffDays <= 3) { urgencyColor = '#f59e0b'; } 
+
+    const freqLabels = { monthly: 'Monthly', semi: 'Semi-Monthly', quarterly: 'Quarterly', annual: 'Annual' };
 
     return (
       <View key={bill.id} style={styles.billCard}>
@@ -227,7 +256,7 @@ export default function MainApp({ session }) {
           </View>
           <View style={{ flexDirection: 'row', marginTop: 6, alignItems: 'center' }}>
             <Text style={[styles.urgencyBadge, { color: urgencyColor, backgroundColor: `${urgencyColor}20` }]}>{urgencyText}</Text>
-            <Text style={styles.freqTag}>{bill.frequency === 'semi' ? 'Semi-Monthly' : 'Monthly'}</Text>
+            <Text style={styles.freqTag}>{freqLabels[bill.frequency]}</Text>
           </View>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
@@ -245,8 +274,13 @@ export default function MainApp({ session }) {
       <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={COLORS.background} />
       <View style={styles.headerRow}>
         <Text style={styles.greeting}>Angbag</Text>
+        
+        {/* 🚨 UPDATED HEADER ACTIONS WITH HELP BUTTON */}
         <View style={styles.headerActions}>
-          <TouchableOpacity onPress={() => setNotifModalVisible(true)} style={styles.bellIconWrapper}>
+          <TouchableOpacity onPress={() => setHelpModalVisible(true)} style={styles.iconButtonWrapper}>
+            <Ionicons name="help-circle-outline" size={24} color={COLORS.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setNotifModalVisible(true)} style={[styles.iconButtonWrapper, { marginRight: 15 }]}>
             <Ionicons name="notifications-outline" size={24} color={COLORS.primary} />
             {notifications.length > 0 && <View style={styles.redDot} />}
           </TouchableOpacity>
@@ -255,6 +289,7 @@ export default function MainApp({ session }) {
             <Text style={styles.profileHeaderText}>{userName === 'My Profile' ? 'Setup' : userName.split(' ')[0]}</Text>
           </TouchableOpacity>
         </View>
+
       </View>
 
       <View style={styles.contentArea}>
@@ -272,7 +307,9 @@ export default function MainApp({ session }) {
         ) : loading && transactions.length === 0 && !needsInitialSetup ? (
           <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 40 }} />
         ) : (
-          <FlatList data={transactions} keyExtractor={(item) => item.id.toString()} 
+          <FlatList 
+            data={displayedTransactions} 
+            keyExtractor={(item) => item.id.toString()} 
             renderItem={({ item }) => (
               <TransactionCard item={item} activeTab={activeTab} userId={userId} userName={userName} 
                 onEdit={openEditExpense} 
@@ -322,18 +359,19 @@ export default function MainApp({ session }) {
       <MembersModal visible={isMembersModalVisible} onClose={() => setMembersModalVisible(false)} podName={selectedPod?.name} members={currentPodMembers} COLORS={COLORS} />
       <ProfileModal visible={isProfileModalVisible} onClose={() => setProfileModalVisible(false)} userName={userName} editName={editName} setEditName={setEditName} editAvatar={editAvatar} onPickImage={() => pickImage(setEditAvatar)} onSave={() => saveProfile(editName, editAvatar, () => setProfileModalVisible(false))} onSignOut={() => supabase.auth.signOut()} COLORS={COLORS} />
       
-      {/* 🚨 UPDATED: Passes the payingBillItem to trigger the cycle advance! */}
-      <EntryModal visible={isModalVisible} onClose={() => setModalVisible(false)} isEditing={!!editingItem} activeTab={activeTab} txType={txType} setTxType={setTxType} title={newTitle} setTitle={setNewTitle} amount={newAmount} setAmount={setNewAmount} wallets={allWallets} selectedWalletId={selectedWalletId} setSelectedWalletId={setSelectedWalletId} onSave={() => saveExpense(editingItem, newTitle, newAmount, txType, selectedWalletId, payingBillItem, () => { setModalVisible(false); setPayingBillItem(null); })} COLORS={COLORS} />
+      {/* 🚨 NEW HELP MODAL */}
+      <HelpModal visible={isHelpModalVisible} onClose={() => setHelpModalVisible(false)} COLORS={COLORS} />
+
+      <EntryModal visible={isModalVisible} onClose={() => setModalVisible(false)} isEditing={!!editingItem} activeTab={activeTab} txType={txType} setTxType={setTxType} title={newTitle} setTitle={setNewTitle} amount={newAmount} setAmount={setNewAmount} wallets={wallets} selectedWalletId={selectedWalletId} setSelectedWalletId={setSelectedWalletId} onSave={() => saveExpense(editingItem, newTitle, newAmount, txType, selectedWalletId, payingBillItem, () => { setModalVisible(false); setPayingBillItem(null); })} COLORS={COLORS} />
       
       <GoalModal visible={isGoalModalVisible} onClose={() => setGoalModalVisible(false)} isEditing={!!editingItem} title={goalTitle} setTitle={setGoalTitle} target={goalTarget} setTarget={setGoalTarget} onSave={() => saveGoal(editingItem, goalTitle, goalTarget, () => setGoalModalVisible(false))} COLORS={COLORS} />
       
-      <ContributeModal visible={isContribModalVisible} onClose={() => setContribModalVisible(false)} type={contribType} itemTitle={selectedItem?.title} currentBalance={grandTotal} amount={contribAmount} setAmount={setContribAmount} wallets={allWallets} selectedWalletId={selectedWalletId} setSelectedWalletId={setSelectedWalletId} onSave={() => contribute(selectedItem, contribType, contribAmount, selectedWalletId, () => setContribModalVisible(false))} COLORS={COLORS} />
+      <ContributeModal visible={isContribModalVisible} onClose={() => setContribModalVisible(false)} type={contribType} itemTitle={selectedItem?.title} currentBalance={grandTotal} amount={contribAmount} setAmount={setContribAmount} wallets={wallets} selectedWalletId={selectedWalletId} setSelectedWalletId={setSelectedWalletId} onSave={() => contribute(selectedItem, contribType, contribAmount, selectedWalletId, () => setContribModalVisible(false))} COLORS={COLORS} />
       
       <PodModal visible={isPodModalVisible} onClose={() => setPodModalVisible(false)} actionType={podActionType} inputValue={podInputValue} setInputValue={setPodInputValue} onSave={() => podActionType === 'create' ? createPod(podInputValue, () => setPodModalVisible(false)) : joinPod(podInputValue, () => setPodModalVisible(false))} COLORS={COLORS} />
-      <WalletModal visible={isWalletModalVisible} onClose={() => setWalletModalVisible(false)} walletName={newWalletName} setWalletName={setNewWalletName} walletBalance={newWalletBalance} setWalletBalance={setNewWalletBalance} onSave={() => addExternalWallet(newWalletName, newWalletBalance, () => setWalletModalVisible(false))} COLORS={COLORS} />
+      <WalletModal visible={isWalletModalVisible} onClose={() => setWalletModalVisible(false)} isEditing={!!editingWalletId} walletName={newWalletName} setWalletName={setNewWalletName} walletBalance={newWalletBalance} setWalletBalance={setNewWalletBalance} onSave={() => saveWallet(editingWalletId, newWalletName, newWalletBalance, () => setWalletModalVisible(false))} COLORS={COLORS} />
       
-      {/* 🚨 NEW: Bill Modal Hookup */}
-      <BillModal visible={isBillModalVisible} onClose={() => setBillModalVisible(false)} isEditing={!!editingItem} title={billTitle} setTitle={setBillTitle} amount={billAmount} setAmount={setBillAmount} type={billType} setType={setBillType} frequency={billFreq} setFrequency={setBillFreq} dueDay={billDay} setDueDay={setBillDay} onSave={() => saveBill(editingItem, billTitle, billAmount, billType, billFreq, billDay, () => setBillModalVisible(false))} COLORS={COLORS} />
+      <BillModal visible={isBillModalVisible} onClose={() => setBillModalVisible(false)} isEditing={!!editingItem} title={billTitle} setTitle={setBillTitle} amount={billAmount} setAmount={setBillAmount} type={billType} setType={setBillType} frequency={billFreq} setFrequency={setBillFreq} dueDay={billDay} setDueDay={setBillDay} dueMonth={billDueMonth} setDueMonth={setBillDueMonth} wallets={wallets} selectedWalletId={billWalletId} setSelectedWalletId={setBillWalletId} onSave={() => saveBill(editingItem, billTitle, billAmount, billType, billFreq, billDay, billDueMonth, billWalletId, () => setBillModalVisible(false))} COLORS={COLORS} />
 
     </SafeAreaView>
   );
@@ -344,7 +382,7 @@ const getStyles = (COLORS) => StyleSheet.create({
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginTop: 15, marginBottom: 10 },
   greeting: { fontSize: 28, fontWeight: '900', color: COLORS.primary, letterSpacing: -1 },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
-  bellIconWrapper: { position: 'relative', marginRight: 15, padding: 4 },
+  iconButtonWrapper: { position: 'relative', padding: 4, marginRight: 8 }, // 🚨 Adjusted spacing for multiple icons
   redDot: { position: 'absolute', top: 4, right: 6, width: 8, height: 8, backgroundColor: COLORS.danger, borderRadius: 4, elevation: 2 },
   contentArea: { flex: 1, paddingHorizontal: 20 }, dashboardContainer: { paddingBottom: 10 }, 
   balanceCard: { backgroundColor: COLORS.primary, padding: 25, borderRadius: 16, alignItems: 'center', marginBottom: 15, elevation: 4 },
@@ -359,9 +397,9 @@ const getStyles = (COLORS) => StyleSheet.create({
   sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: COLORS.textMain },
   addText: { color: COLORS.primary, fontWeight: 'bold' },
+  emptyText: { color: COLORS.textMuted, fontStyle: 'italic', marginBottom: 10 },
   goalCard: { backgroundColor: COLORS.card, padding: 20, borderRadius: 16, marginBottom: 15, elevation: 2 },
   
-  // 🚨 NEW: Bill Styles
   billCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: COLORS.card, padding: 18, borderRadius: 12, marginBottom: 12, borderLeftWidth: 4, borderLeftColor: COLORS.primary, elevation: 1 },
   urgencyBadge: { fontSize: 11, fontWeight: 'bold', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, overflow: 'hidden', marginRight: 6 },
   freqTag: { fontSize: 11, color: COLORS.textLight, backgroundColor: COLORS.border, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, overflow: 'hidden' },

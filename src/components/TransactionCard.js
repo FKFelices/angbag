@@ -9,7 +9,18 @@ export default function TransactionCard({ item, activeTab, userId, userName, onE
   const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(isMe ? userName : rawName)}&background=random&color=fff&bold=true`;
   const finalAvatar = customAvatar && customAvatar.length > 5 ? customAvatar : fallbackAvatar;
 
-  const walletName = item.wallets?.name || 'Personal Cash';
+  const walletName = item.wallets?.name || 'Unknown Wallet';
+
+  // Format the Database Timestamp securely
+  const dateObj = item.created_at ? new Date(item.created_at) : new Date();
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const dateStr = `${months[dateObj.getMonth()]} ${dateObj.getDate()}, ${dateObj.getFullYear()}`;
+  let hours = dateObj.getHours();
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12;
+  hours = hours ? hours : 12; 
+  const mins = dateObj.getMinutes().toString().padStart(2, '0');
+  const dateTimeLabel = `${dateStr} • ${hours}:${mins} ${ampm}`;
 
   if (item.type === 'system') {
     return (
@@ -17,6 +28,7 @@ export default function TransactionCard({ item, activeTab, userId, userName, onE
         {activeTab === 'coop' && <Image source={{ uri: finalAvatar }} style={styles.avatarIcon} />}
         <View style={styles.cardLeft}>
           <Text style={styles.title}><Text style={{ fontWeight: 'bold' }}>{rawName}</Text> {item.title}</Text>
+          <Text style={styles.dateText}>{dateTimeLabel}</Text>
           {activeTab === 'solo' && item.pods && <Text style={styles.soloContextTag}>Group: {item.pods.name}</Text>}
         </View>
         <Ionicons name="information-circle" size={24} color={COLORS.primary} style={{ opacity: 0.3 }} />
@@ -55,6 +67,8 @@ export default function TransactionCard({ item, activeTab, userId, userName, onE
           )}
         </View>
         
+        <Text style={styles.dateText}>{dateTimeLabel}</Text>
+
         <View style={styles.tagsContainer}>
           {activeTab === 'solo' && item.pods && <Text style={styles.soloContextTag}>Group: {item.pods.name}</Text>}
           <Text style={styles.walletTag}>💳 {walletName}</Text>
@@ -77,16 +91,17 @@ const getStyles = (COLORS) => StyleSheet.create({
   goalTitleContainer: { flexDirection: 'row', alignItems: 'center' },
   title: { fontSize: 16, fontWeight: '600', color: COLORS.textMain },
   settledText: { color: COLORS.textLight },
+  dateText: { fontSize: 11, color: COLORS.textMuted, marginTop: 4, marginBottom: 4, fontWeight: '500' },
   actionIconsContainer: { flexDirection: 'row', alignItems: 'center' },
   editIcon: { marginLeft: 8, padding: 4, backgroundColor: COLORS.border, borderRadius: 12 },
   
-  tagsContainer: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 4 },
+  tagsContainer: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 2 },
   soloContextTag: { fontSize: 11, color: COLORS.primary, backgroundColor: COLORS.lightBlue, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginRight: 6, overflow: 'hidden' },
   walletTag: { fontSize: 11, color: COLORS.textMuted, backgroundColor: COLORS.border, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginRight: 6, overflow: 'hidden' },
   
-  payerText: { fontSize: 12, color: COLORS.textLight, marginTop: 2, fontWeight: '500' },
-  amountMath: { fontSize: 14, marginTop: 4, color: COLORS.textMuted, fontWeight: '600' },
-  amount: { fontSize: 16, marginTop: 4, fontWeight: 'bold' },
+  payerText: { fontSize: 12, color: COLORS.textLight, marginTop: 4, fontWeight: '500' },
+  amountMath: { fontSize: 14, marginTop: 6, color: COLORS.textMuted, fontWeight: '600' },
+  amount: { fontSize: 16, marginTop: 6, fontWeight: 'bold' },
   actionButton: { backgroundColor: COLORS.primary, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8 },
   settleButton: { backgroundColor: COLORS.success }, actionText: { color: '#fff', fontWeight: 'bold', fontSize: 12 },
   badgeContainer: { flexDirection: 'row', alignItems: 'center' }, settledBadge: { color: COLORS.success, fontWeight: 'bold', fontSize: 14 },

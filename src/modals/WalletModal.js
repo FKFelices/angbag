@@ -1,45 +1,46 @@
-import { useRef } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 
-export default function WalletModal({ visible, onClose, walletName, setWalletName, walletBalance, setWalletBalance, onSave, COLORS }) {
-  const balanceRef = useRef(null);
+export default function WalletModal({ visible, onClose, isEditing, walletName, setWalletName, walletBalance, setWalletBalance, onSave, COLORS }) {
   const styles = getStyles(COLORS);
 
   return (
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <View style={styles.modalOverlay}>
+      <View style={styles.modalOverlay}>
+        <KeyboardAwareScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }} keyboardShouldPersistTaps="handled" enableOnAndroid={true} extraHeight={100} showsVerticalScrollIndicator={false}>
           <View style={styles.modalContent}>
             
-            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              <Text style={styles.modalHeader}>Add External Wallet</Text>
-              <Text style={styles.modalSubtitle}>Manual tracking for BPI, GCash, Maya, etc.</Text>
-              
-              <TextInput style={styles.input} placeholderTextColor={COLORS.textLight} placeholder="Wallet Name (e.g., GCash)" value={walletName} onChangeText={setWalletName} returnKeyType="next" onSubmitEditing={() => balanceRef.current?.focus()} />
-              <TextInput ref={balanceRef} style={styles.input} placeholderTextColor={COLORS.textLight} placeholder="Current Balance (₱)" value={walletBalance} onChangeText={setWalletBalance} keyboardType="numeric" returnKeyType="done" onSubmitEditing={onSave} />
-              
-              <View style={styles.modalActions}>
-                <TouchableOpacity style={styles.cancelButton} onPress={onClose}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
-                <TouchableOpacity style={styles.saveButton} onPress={onSave}><Text style={styles.saveText}>Save Wallet</Text></TouchableOpacity>
-              </View>
-            </ScrollView>
+            <View style={styles.headerRow}>
+              {/* 🚨 DYNAMIC HEADER */}
+              <Text style={styles.modalHeader}>{isEditing ? 'Edit Wallet' : 'Add New Wallet'}</Text>
+              <TouchableOpacity onPress={onClose}><Ionicons name="close" size={24} color={COLORS.textLight} /></TouchableOpacity>
+            </View>
+
+            <Text style={styles.inputLabel}>Wallet Name</Text>
+            <TextInput style={styles.input} placeholderTextColor={COLORS.textLight} placeholder="e.g., BDO Account, Gcash" value={walletName} onChangeText={setWalletName} />
+            
+            <Text style={styles.inputLabel}>Current Balance</Text>
+            <TextInput style={styles.input} placeholderTextColor={COLORS.textLight} placeholder="Amount (₱)" value={walletBalance} onChangeText={setWalletBalance} keyboardType="numeric" />
+            
+            <TouchableOpacity style={styles.saveButton} onPress={onSave}>
+              <Text style={styles.saveText}>{isEditing ? 'Update Wallet' : 'Save Wallet'}</Text>
+            </TouchableOpacity>
 
           </View>
-        </View>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
+      </View>
     </Modal>
   );
 }
 
 const getStyles = (COLORS) => StyleSheet.create({
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: COLORS.card, padding: 25, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '90%' },
-  modalHeader: { fontSize: 20, fontWeight: 'bold', marginBottom: 5, color: COLORS.textMain },
-  modalSubtitle: { fontSize: 13, color: COLORS.textMuted, marginBottom: 20 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  modalContent: { backgroundColor: COLORS.card, padding: 25, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
+  modalHeader: { fontSize: 20, fontWeight: 'bold', color: COLORS.textMain },
+  inputLabel: { fontSize: 13, fontWeight: '600', color: COLORS.textMuted, marginBottom: 8, marginTop: 5, textTransform: 'uppercase', letterSpacing: 0.5 },
   input: { backgroundColor: COLORS.border, padding: 15, borderRadius: 10, marginBottom: 15, fontSize: 16, color: COLORS.textMain },
-  modalActions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
-  cancelButton: { flex: 1, padding: 15, alignItems: 'center', backgroundColor: COLORS.border, borderRadius: 10, marginRight: 10 },
-  cancelText: { fontWeight: 'bold', color: COLORS.textMain },
-  saveButton: { flex: 1, padding: 15, alignItems: 'center', backgroundColor: COLORS.primary, borderRadius: 10, marginLeft: 10 },
-  saveText: { fontWeight: 'bold', color: '#fff' },
+  saveButton: { padding: 15, alignItems: 'center', backgroundColor: COLORS.primary, borderRadius: 10, marginTop: 10 },
+  saveText: { fontWeight: 'bold', color: '#fff', fontSize: 16 },
 });
